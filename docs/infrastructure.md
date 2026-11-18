@@ -4,15 +4,18 @@ Living document — current state, not a log. See `CHANGELOG.md` for history.
 
 ## Frontend — Vercel
 
-- **Live URL:** `https://frontend-mu-nine-84.vercel.app`
+- **Live URL:** `https://iaquatic.com` (www and `frontend-mu-nine-84.vercel.app` redirect to it).
 - Vercel project name: `frontend`, account: `prashanthketha-9745s-projects`.
-- Build config: `vercel.json` → `cd frontend && yarn install && yarn build`, output `frontend/.next`.
-- Custom domain `www.indoaquaticltd.com` (referenced in `robots.txt`/`sitemap.xml`) is **not connected** — DNS does not resolve.
+- **Deploys are manual from the CLI — pushing to GitHub does not deploy.** Deploy from the `frontend/` folder (it holds the Next.js app and `frontend/vercel.json`), never from the repo root: a root deploy uses the root `vercel.json` and produced an empty build that took the whole site down (18 Nov 2026).
+- Safe procedure: `cd frontend && npx vercel deploy` (preview), check it with `npx vercel curl <preview-url>/` and a couple of pages, then `npx vercel promote <url>`. Promoting a preview starts a new production build; if production domains are paused (they pause after any rollback), promote that production deployment too.
+- To undo a bad release: `npx vercel rollback <previous-deployment-url>`.
+- `frontend/.vercelignore` keeps `node_modules`, `.next` and env files out of the upload.
 
-## Backend — Render (planned, not yet live)
+## Backend — Render
 
-- `render.yaml` defines service `kpr-shrimp-backend` (Python, root `backend/`), but no Render service has actually been created from it.
-- Required secrets once created: `MONGO_URL`, `CORS_ORIGINS` (both `sync: false` — set manually in Render dashboard). `DB_NAME` is set to `kpr_shrimp` in the yaml.
+- Service `kpr-shrimp-backend` (Python, root `backend/`) is live at `https://kpr-shrimp-backend.onrender.com`; `render.yaml` describes it.
+- **Pushes to GitHub do not currently trigger a Render deploy** (as of 18 Nov 2026), despite `autoDeploy: true` — check the service's connected repository/branch in the Render dashboard, or deploy with Manual Deploy → "Deploy latest commit".
+- Secrets (`MONGO_URL`, `CORS_ORIGINS`, `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`, Resend keys) are set in the Render dashboard only. To reset the admin password, put a new bcrypt hash in `ADMIN_PASSWORD_HASH`.
 
 ## Database
 - MongoDB — no instance provisioned yet (e.g. Atlas). Needed before backend can run for real.
@@ -27,4 +30,4 @@ Living document — current state, not a log. See `CHANGELOG.md` for history.
 
 ## CLI access notes
 - Vercel CLI (`npx vercel`) authenticated via `vercel login` (device flow) on 2026-08-26.
-- No Render CLI/token configured yet.
+- No Render CLI/token configured yet, so backend deploys need the Render dashboard.
