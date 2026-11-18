@@ -33,8 +33,27 @@ def mock_db(monkeypatch):
     enquiries.count_documents = AsyncMock(return_value=0)
     fake_db = MagicMock()
     fake_db.enquiries = enquiries
+    for name in ("prospect_companies", "prospect_contacts"):
+        coll = MagicMock()
+        coll.create_index = AsyncMock()
+        coll.insert_one = AsyncMock()
+        coll.find_one = AsyncMock(return_value=None)
+        coll.update_one = AsyncMock(return_value=MagicMock(matched_count=1, upserted_id=None))
+        coll.count_documents = AsyncMock(return_value=0)
+        coll.find = MagicMock(return_value=fake_cursor([]))
+        setattr(fake_db, name, coll)
     monkeypatch.setattr(server, "db", fake_db)
     return fake_db
+
+
+def fake_cursor(items):
+    """A Motor-style cursor: chainable sort/skip/limit, awaitable to_list."""
+    cursor = MagicMock()
+    cursor.sort.return_value = cursor
+    cursor.skip.return_value = cursor
+    cursor.limit.return_value = cursor
+    cursor.to_list = AsyncMock(return_value=list(items))
+    return cursor
 
 
 @pytest.fixture()

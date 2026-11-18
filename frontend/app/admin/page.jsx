@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Loader2, LogOut } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { adminFetch } from '@/lib/adminApi';
+import AdminShell from '@/components/admin/AdminShell';
 
 const PAGE_SIZE = 20;
 
@@ -51,22 +52,11 @@ export default function AdminDashboardPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const handleLogout = async () => {
-    await adminFetch('/admin/logout', { method: 'POST' });
-    router.push('/admin/login');
-  };
-
   return (
-    <div className="min-h-screen bg-frost-900">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="font-fraunces text-3xl text-white mb-1">Enquiries</h1>
-            <p className="text-frost-500 text-sm font-inter">{total} total</p>
-          </div>
-          <button onClick={handleLogout} className="flex items-center gap-2 text-sm text-frost-500 hover:text-white transition-colors font-inter" data-testid="admin-logout">
-            <LogOut size={16} /> Log out
-          </button>
+    <AdminShell>
+        <div className="mb-8">
+          <h1 className="font-fraunces text-3xl text-white mb-1">Enquiries</h1>
+          <p className="text-frost-500 text-sm font-inter">{total} total</p>
         </div>
 
         <div className="flex flex-wrap gap-3 mb-6">
@@ -145,7 +135,6 @@ export default function AdminDashboardPage() {
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </AdminShell>
   );
 }

@@ -77,7 +77,8 @@ cd backend && pip install -r requirements.txt
 ### Backend (`backend/server.py`)
 - FastAPI, all routes under `/api`. MongoDB via Motor with 5s server-selection timeout; indexes created at startup (lifespan).
 - Public endpoints: `POST /api/enquiries/{contact|sample-request|document-request}` (Pydantic-validated, required `consent`, honeypot short-circuit, per-IP in-memory rate limiting 5/min), `GET /api/health` (pings Mongo).
-- Admin endpoints: `POST /api/admin/{login|logout}`, `GET /api/admin/me`, `GET/PATCH /api/admin/enquiries[...]` (paginated, `page_size` capped at 100). Auth = bcrypt-checked login issuing a 24h HS256 JWT in a Secure/HttpOnly/SameSite=None cookie.
+- Admin endpoints: `POST /api/admin/{login|logout}`, `GET /api/admin/me`, `GET/PATCH /api/admin/enquiries[...]` (paginated, `page_size` capped at 100).
+- **Prospects (sales pipeline)**: `prospect_companies` and `prospect_contacts` collections behind `/api/admin/prospects[...]` and `/api/admin/prospect-contacts[...]`, shown at `/admin/prospects` and `/admin/contacts`. Research is loaded by uploading a JSON bundle at `/admin/prospects/import` (`POST /api/admin/prospects/import`). The import overwrites only research fields; pipeline fields (stage, priority, notes, next action, activity, a contact's found email/phone/notes) are set on insert and never touched by later imports — keep it that way. The bundle and all prospect research live in the git-ignored `leads/` folder because they contain personal data — never commit them. Auth = bcrypt-checked login issuing a 24h HS256 JWT in a Secure/HttpOnly/SameSite=None cookie.
 - Enquiry notification email is sent via Resend as a FastAPI `BackgroundTask` with `html.escape`d fields; a startup warning logs if Resend env vars are missing.
 - **No `source_ip` is stored** (GDPR) — X-Forwarded-For is used for rate-limit bucketing only.
 - CORS falls back to the known site origins (never `*`) when `CORS_ORIGINS` is unset.

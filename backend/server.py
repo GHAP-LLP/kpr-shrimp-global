@@ -1,6 +1,7 @@
 import html
 import logging
 import os
+import re
 import time
 import uuid
 from collections import defaultdict, deque
@@ -87,6 +88,9 @@ async def lifespan(app: FastAPI):
         await db.enquiries.create_index("id", unique=True)
         await db.enquiries.create_index([("created_at", -1)])
         await db.enquiries.create_index([("type", 1), ("status", 1)])
+        await db.prospect_companies.create_index("id", unique=True)
+        await db.prospect_contacts.create_index("id", unique=True)
+        await db.prospect_contacts.create_index("company_id")
     except Exception:
         logger.exception("Failed to create indexes (continuing without them)")
     yield
@@ -415,6 +419,317 @@ async def update_enquiry_status(enquiry_id: str, payload: EnquiryStatusUpdate, a
         raise HTTPException(status_code=404, detail="Enquiry not found")
     doc = await db.enquiries.find_one({"id": enquiry_id}, {"_id": 0})
     return doc
+
+
+# --- Admin: prospects (sales pipeline) ---
+#
+# Researched B2B prospects (companies + named contacts) live in two collections.
+# Research fields are refreshed by the bulk import; pipeline fields (stage,
+# notes, next action, activity) are only ever written by the admin UI, so a
+# re-import never wipes sales work.
+
+PROSPECT_STAGES = Literal[
+    "new", "researching", "contacted", "replied", "meeting",
+    "sample_sent", "quoted", "won", "lost", "not_a_fit",
+]
+PROSPECT_PRIORITIES = Literal["1", "2", "3", "4", "5"]
+ACTIVITY_KINDS = Literal["note", "call", "email", "linkedin", "meeting", "sample", "quote"]
+OUTREACH_KINDS = {"call", "email", "linkedin", "meeting", "sample", "quote"}
+
+COMPANY_TEXT_FIELDS = (
+    "name", "segment", "town", "address", "postcode", "prawn_status", "phone", "general_email",
+    "website", "companies_house_no", "incorporated", "sic_codes", "legal_form", "size_indicators",
+    "what_they_sell", "frozen_prawn_evidence", "seafood_brands_origins", "customers_served",
+    "delivery_area", "certifications", "current_suppliers_known", "buying_structure",
+    "how_to_become_supplier", "food_hygiene_rating", "opening_hours", "social_links", "recent_news",
+    "sales_angle", "red_flags", "confidence", "outreach_eligibility", "trading_names", "dossier_md",
+    "source_type",
+)
+CONTACT_TEXT_FIELDS = (
+    "name", "role", "company_name", "linkedin_url", "linkedin_headline", "location_shown", "match",
+    "match_detail", "business_email", "business_phone", "career_history", "other_directorships",
+    "interests", "other_links", "how_to_reach", "notes",
+)
+MAX_TEXT = 60000  # the longest account brief is ~25k characters
+
+
+def _clean_text(value) -> str:
+    if value is None:
+        return ""
+    return str(value)[:MAX_TEXT]
+
+
+def _clean_sources(value) -> list:
+    if not isinstance(value, list):
+        return []
+    return [str(v)[:1000] for v in value[:100]]
+
+
+def _slug(text: str) -> str:
+    slug = "".join(ch if ch.isalnum() else "-" for ch in text.lower())
+    return "-".join(part for part in slug.split("-") if part)[:80] or uuid.uuid4().hex[:8]
+
+
+def _search_filter(search: str, fields) -> dict:
+    pattern = re.escape(search.strip()[:100])
+    return {"$or": [{f: {"$regex": pattern, "$options": "i"}} for f in fields]}
+
+
+class ProspectImport(BaseModel):
+    companies: List[dict] = Field(default_factory=list, max_length=3000)
+    contacts: List[dict] = Field(default_factory=list, max_length=10000)
+
+
+class ProspectCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=200)
+    segment: Optional[str] = Field(default="", max_length=200)
+    town: Optional[str] = Field(default="", max_length=200)
+    phone: Optional[str] = Field(default="", max_length=200)
+    general_email: Optional[str] = Field(default="", max_length=300)
+    website: Optional[str] = Field(default="", max_length=300)
+    priority: PROSPECT_PRIORITIES = "3"
+
+
+class ProspectUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    stage: Optional[PROSPECT_STAGES] = None
+    priority: Optional[PROSPECT_PRIORITIES] = None
+    next_action: Optional[str] = Field(default=None, max_length=500)
+    next_action_date: Optional[str] = Field(default=None, max_length=10)
+    owner: Optional[str] = Field(default=None, max_length=100)
+    notes: Optional[str] = Field(default=None, max_length=10000)
+
+    @field_validator("next_action_date")
+    @classmethod
+    def date_format(cls, v):
+        if v and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", v):
+            raise ValueError("Use YYYY-MM-DD")
+        return v
+
+
+class ContactUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    stage: Optional[PROSPECT_STAGES] = None
+    user_notes: Optional[str] = Field(default=None, max_length=5000)
+    profile_checked: Optional[bool] = None
+    found_email: Optional[str] = Field(default=None, max_length=300)
+    found_phone: Optional[str] = Field(default=None, max_length=100)
+
+
+class ActivityCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: ACTIVITY_KINDS
+    text: str = Field(min_length=1, max_length=2000)
+    contact_name: Optional[str] = Field(default="", max_length=200)
+
+
+COMPANY_LIST_FIELDS = {
+    "_id": 0, "id": 1, "name": 1, "priority": 1, "segment": 1, "town": 1, "postcode": 1,
+    "based_in_area": 1, "prawn_status": 1, "phone": 1, "general_email": 1, "website": 1,
+    "stage": 1, "next_action": 1, "next_action_date": 1, "last_contacted_at": 1,
+    "contact_count": 1, "linkedin_count": 1, "source_type": 1, "updated_at": 1,
+}
+
+
+@api_router.get("/admin/prospects/summary")
+async def prospects_summary(admin: str = Depends(get_current_admin)):
+    companies = await db.prospect_companies.find({}, {"_id": 0, "priority": 1, "stage": 1, "prawn_status": 1, "next_action_date": 1, "source_type": 1}).to_list(5000)
+    contacts_total = await db.prospect_contacts.count_documents({})
+    today = datetime.now(timezone.utc).date().isoformat()
+    by_stage, by_priority = defaultdict(int), defaultdict(int)
+    prawns = due = 0
+    for c in companies:
+        by_stage[c.get("stage", "new")] += 1
+        by_priority[c.get("priority", "3")] += 1
+        prawns += c.get("prawn_status") == "YES"
+        due += bool(c.get("next_action_date")) and c["next_action_date"] <= today and c.get("stage") not in ("won", "lost", "not_a_fit")
+    return {
+        "companies": len(companies),
+        "researched": sum(1 for c in companies if c.get("source_type") != "longlist"),
+        "contacts": contacts_total,
+        "stocks_prawns": prawns,
+        "follow_ups_due": due,
+        "by_stage": by_stage,
+        "by_priority": by_priority,
+    }
+
+
+@api_router.get("/admin/prospects")
+async def list_prospects(
+    search: Optional[str] = Query(None, max_length=100),
+    priority: Optional[PROSPECT_PRIORITIES] = None,
+    stage: Optional[PROSPECT_STAGES] = None,
+    prawn: Optional[Literal["YES", "NO", "UNKNOWN"]] = None,
+    segment: Optional[str] = Query(None, max_length=200),
+    source_type: Optional[Literal["researched", "longlist"]] = None,
+    admin: str = Depends(get_current_admin),
+):
+    query: dict = {}
+    if priority:
+        query["priority"] = priority
+    if stage:
+        query["stage"] = stage
+    if prawn:
+        query["prawn_status"] = prawn
+    if segment:
+        query["segment"] = segment
+    if source_type:
+        query["source_type"] = source_type
+    if search and search.strip():
+        query.update(_search_filter(search, ("name", "town", "segment", "postcode")))
+    items = await db.prospect_companies.find(query, COMPANY_LIST_FIELDS).sort([("priority", 1), ("name", 1)]).to_list(5000)
+    return {"items": items, "total": len(items)}
+
+
+@api_router.post("/admin/prospects")
+async def create_prospect(payload: ProspectCreate, admin: str = Depends(get_current_admin)):
+    now = datetime.now(timezone.utc).isoformat()
+    doc = payload.model_dump()
+    doc.update({
+        "id": f"{_slug(payload.name)}-{uuid.uuid4().hex[:6]}",
+        "source_type": "researched",
+        "prawn_status": "UNKNOWN",
+        "stage": "new", "notes": "", "next_action": "", "next_action_date": "", "owner": "",
+        "activity": [], "contact_count": 0, "linkedin_count": 0, "sources": [],
+        "created_at": now, "updated_at": now, "updated_by": admin,
+    })
+    await db.prospect_companies.insert_one(dict(doc))
+    doc.pop("_id", None)
+    return doc
+
+
+@api_router.get("/admin/prospects/{prospect_id}")
+async def get_prospect(prospect_id: str, admin: str = Depends(get_current_admin)):
+    doc = await db.prospect_companies.find_one({"id": prospect_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Prospect not found")
+    contacts = await db.prospect_contacts.find({"company_id": prospect_id}, {"_id": 0}).sort("name", 1).to_list(500)
+    order = {"CONFIRMED": 0, "PROBABLE": 1, "NOT FOUND": 2}
+    contacts.sort(key=lambda c: order.get(c.get("match", ""), 3))
+    doc["contacts"] = contacts
+    return doc
+
+
+@api_router.patch("/admin/prospects/{prospect_id}")
+async def update_prospect(prospect_id: str, payload: ProspectUpdate, admin: str = Depends(get_current_admin)):
+    changes = payload.model_dump(exclude_none=True)
+    if not changes:
+        raise HTTPException(status_code=422, detail="Nothing to update")
+    changes.update({"updated_at": datetime.now(timezone.utc).isoformat(), "updated_by": admin})
+    result = await db.prospect_companies.update_one({"id": prospect_id}, {"$set": changes})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Prospect not found")
+    return await get_prospect(prospect_id, admin)
+
+
+@api_router.post("/admin/prospects/{prospect_id}/activity")
+async def add_prospect_activity(prospect_id: str, payload: ActivityCreate, admin: str = Depends(get_current_admin)):
+    doc = await db.prospect_companies.find_one({"id": prospect_id}, {"_id": 0, "stage": 1})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Prospect not found")
+    now = datetime.now(timezone.utc).isoformat()
+    entry = {"id": uuid.uuid4().hex, "at": now, "by": admin, **payload.model_dump()}
+    update: dict = {"$push": {"activity": {"$each": [entry], "$position": 0}}, "$set": {"updated_at": now, "updated_by": admin}}
+    if payload.kind in OUTREACH_KINDS:
+        update["$set"]["last_contacted_at"] = now
+        # Logging the first real touch moves an untouched prospect along the pipeline.
+        if doc.get("stage", "new") in ("new", "researching"):
+            update["$set"]["stage"] = "contacted"
+    await db.prospect_companies.update_one({"id": prospect_id}, update)
+    return await get_prospect(prospect_id, admin)
+
+
+@api_router.get("/admin/prospect-contacts")
+async def list_prospect_contacts(
+    search: Optional[str] = Query(None, max_length=100),
+    match: Optional[Literal["CONFIRMED", "PROBABLE", "NOT FOUND"]] = None,
+    stage: Optional[PROSPECT_STAGES] = None,
+    has_linkedin: Optional[bool] = None,
+    admin: str = Depends(get_current_admin),
+):
+    query: dict = {}
+    if match:
+        query["match"] = match
+    if stage:
+        query["stage"] = stage
+    if has_linkedin is True:
+        query["linkedin_url"] = {"$regex": "^https?://"}
+    if search and search.strip():
+        query.update(_search_filter(search, ("name", "role", "company_name")))
+    fields = {"_id": 0, "id": 1, "company_id": 1, "company_name": 1, "company_priority": 1, "name": 1, "role": 1,
+              "linkedin_url": 1, "match": 1, "business_email": 1, "business_phone": 1, "found_email": 1,
+              "found_phone": 1, "stage": 1, "profile_checked": 1, "how_to_reach": 1}
+    items = await db.prospect_contacts.find(query, fields).sort([("company_priority", 1), ("company_name", 1), ("name", 1)]).to_list(10000)
+    return {"items": items, "total": len(items)}
+
+
+@api_router.patch("/admin/prospect-contacts/{contact_id}")
+async def update_prospect_contact(contact_id: str, payload: ContactUpdate, admin: str = Depends(get_current_admin)):
+    changes = payload.model_dump(exclude_none=True)
+    if not changes:
+        raise HTTPException(status_code=422, detail="Nothing to update")
+    changes.update({"updated_at": datetime.now(timezone.utc).isoformat(), "updated_by": admin})
+    result = await db.prospect_contacts.update_one({"id": contact_id}, {"$set": changes})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Contact not found")
+    return await db.prospect_contacts.find_one({"id": contact_id}, {"_id": 0})
+
+
+@api_router.post("/admin/prospects/import")
+async def import_prospects(payload: ProspectImport, admin: str = Depends(get_current_admin)):
+    """Upsert researched data. Only research fields are overwritten; pipeline
+    fields are set on first insert and left alone afterwards."""
+    now = datetime.now(timezone.utc).isoformat()
+    priorities = {}
+    contacts_by_company = defaultdict(lambda: [0, 0])
+    for raw in payload.contacts:
+        cid = _clean_text(raw.get("company_id"))[:120]
+        contacts_by_company[cid][0] += 1
+        contacts_by_company[cid][1] += str(raw.get("linkedin_url", "")).startswith("http")
+
+    created = updated = 0
+    for raw in payload.companies:
+        pid = _clean_text(raw.get("id"))[:120]
+        if not pid or not raw.get("name"):
+            raise HTTPException(status_code=422, detail="Every company needs an id and a name")
+        priority = str(raw.get("priority", "3"))[:1]
+        priority = priority if priority in "12345" else "3"
+        priorities[pid] = priority
+        research = {f: _clean_text(raw.get(f)) for f in COMPANY_TEXT_FIELDS}
+        research.update({
+            "priority": priority,
+            "based_in_area": bool(raw.get("based_in_area")),
+            "sources": _clean_sources(raw.get("sources")),
+            "contact_count": contacts_by_company[pid][0],
+            "linkedin_count": contacts_by_company[pid][1],
+            "research_updated_at": now,
+        })
+        # Priority is a judgement the admin may change; only seed it on insert.
+        seed = {"priority": research.pop("priority"), "stage": "new", "notes": "", "next_action": "",
+                "next_action_date": "", "owner": "", "activity": [], "created_at": now}
+        result = await db.prospect_companies.update_one(
+            {"id": pid}, {"$set": research, "$setOnInsert": {"id": pid, **seed}}, upsert=True,
+        )
+        created += bool(result.upserted_id)
+        updated += not result.upserted_id
+
+    contacts_written = 0
+    for raw in payload.contacts:
+        cid = _clean_text(raw.get("id"))[:160]
+        company_id = _clean_text(raw.get("company_id"))[:120]
+        if not cid or not raw.get("name") or not company_id:
+            raise HTTPException(status_code=422, detail="Every contact needs an id, a name and a company_id")
+        research = {f: _clean_text(raw.get(f)) for f in CONTACT_TEXT_FIELDS}
+        research.update({"company_id": company_id, "company_priority": priorities.get(company_id, "3"),
+                         "sources": _clean_sources(raw.get("sources")), "research_updated_at": now})
+        seed = {"stage": "new", "user_notes": "", "profile_checked": False, "found_email": "",
+                "found_phone": "", "created_at": now}
+        await db.prospect_contacts.update_one({"id": cid}, {"$set": research, "$setOnInsert": {"id": cid, **seed}}, upsert=True)
+        contacts_written += 1
+
+    logger.info("Prospect import by %s: %d companies created, %d updated, %d contacts", admin, created, updated, contacts_written)
+    return {"companies_created": created, "companies_updated": updated, "contacts": contacts_written}
 
 
 app.include_router(api_router)

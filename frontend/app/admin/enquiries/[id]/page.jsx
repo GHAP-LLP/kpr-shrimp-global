@@ -4,6 +4,7 @@ import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Loader2, ArrowLeft } from 'lucide-react';
 import { adminFetch } from '@/lib/adminApi';
+import AdminShell from '@/components/admin/AdminShell';
 
 const STATUSES = ['new', 'read', 'responded', 'archived'];
 const FIELD_LABELS = {
@@ -54,8 +55,8 @@ export default function AdminEnquiryDetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-frost-900">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <AdminShell>
+      <div className="max-w-3xl">
         <Link href="/admin" className="inline-flex items-center gap-2 text-sm text-frost-500 hover:text-white transition-colors font-inter mb-6">
           <ArrowLeft size={16} /> Back to enquiries
         </Link>
@@ -86,6 +87,6 @@ export default function AdminEnquiryDetailPage() {
           </dl>
         </div>
       </div>
-    </div>
+    </AdminShell>
   );
 }
