@@ -10,6 +10,7 @@ Living document — current state, not a log. See `CHANGELOG.md` for history.
 - Safe procedure: `cd frontend && npx vercel deploy` (preview), check it with `npx vercel curl <preview-url>/` and a couple of pages, then `npx vercel promote <url>`. Promoting a preview starts a new production build; if production domains are paused (they pause after any rollback), promote that production deployment too.
 - To undo a bad release: `npx vercel rollback <previous-deployment-url>`.
 - `frontend/.vercelignore` keeps `node_modules`, `.next` and env files out of the upload.
+- **Do not set `NEXT_PUBLIC_API_URL` in Vercel production.** The browser must call the same-origin `/api/*` rewrite. With that variable set, the site called Render directly, Render's CORS list didn't include iaquatic.com, and both the contact form and admin login failed ("Failed to fetch"). Removed 18 Nov 2026.
 
 ## Backend — Render
 
