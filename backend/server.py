@@ -714,6 +714,28 @@ async def update_enquiry_status(enquiry_id: str, payload: EnquiryStatusUpdate, a
     return doc
 
 
+class EnquiryBulkDelete(BaseModel):
+    ids: List[str] = Field(min_length=1, max_length=100)
+
+
+# Deleting is permanent and owner-only: team members can triage (status) but not remove leads.
+@api_router.delete("/admin/enquiries/{enquiry_id}")
+async def delete_enquiry(enquiry_id: str, owner: str = Depends(require_owner)):
+    result = await db.enquiries.delete_one({"id": enquiry_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Enquiry not found")
+    logger.info("Enquiry %s deleted by %s", enquiry_id, owner)
+    return {"ok": True, "deleted": 1}
+
+
+@api_router.post("/admin/enquiries/delete")
+async def delete_enquiries(payload: EnquiryBulkDelete, owner: str = Depends(require_owner)):
+    ids = [i for i in payload.ids if isinstance(i, str) and len(i) <= 100]
+    result = await db.enquiries.delete_many({"id": {"$in": ids}})
+    logger.info("%d enquiries deleted by %s", result.deleted_count, owner)
+    return {"ok": True, "deleted": result.deleted_count}
+
+
 # --- Admin: prospects (sales pipeline) ---
 #
 # Researched B2B prospects (companies + named contacts) live in two collections.

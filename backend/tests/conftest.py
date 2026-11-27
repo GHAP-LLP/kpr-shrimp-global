@@ -31,6 +31,8 @@ def mock_db(monkeypatch):
     enquiries.find_one = AsyncMock(return_value=None)
     enquiries.update_one = AsyncMock()
     enquiries.count_documents = AsyncMock(return_value=0)
+    enquiries.delete_one = AsyncMock(return_value=MagicMock(deleted_count=1))
+    enquiries.delete_many = AsyncMock(return_value=MagicMock(deleted_count=2))
     fake_db = MagicMock()
     fake_db.enquiries = enquiries
     for name in ("prospect_companies", "prospect_contacts"):

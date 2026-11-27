@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, Trash2 } from 'lucide-react';
 import { adminFetch } from '@/lib/adminApi';
-import AdminShell from '@/components/admin/AdminShell';
+import AdminShell, { useAdminSession } from '@/components/admin/AdminShell';
 
 const PAGE_SIZE = 20;
 
@@ -28,6 +28,11 @@ export default function AdminDashboardPage() {
   const [type, setType] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState(() => new Set());
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState('');
+  const session = useAdminSession();
+  const isOwner = session?.role === 'owner';
 
   // Reset to the first page whenever the filters change.
   useEffect(() => { setPage(1); }, [type, status]);
@@ -47,10 +52,37 @@ export default function AdminDashboardPage() {
     const data = await res.json();
     setItems(data.items || []);
     setTotal(data.total || 0);
+    setSelected(new Set());
     setLoading(false);
   }, [type, status, page, router]);
 
   useEffect(() => { load(); }, [load]);
+
+  const toggle = (id) => setSelected(prev => {
+    const next = new Set(prev);
+    next.has(id) ? next.delete(id) : next.add(id);
+    return next;
+  });
+  const allSelected = items.length > 0 && items.every(i => selected.has(i.id));
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(items.map(i => i.id)));
+
+  // Permanent, owner-only (the server enforces it too).
+  const deleteIds = async (ids, label) => {
+    if (!ids.length) return;
+    if (!window.confirm(`Permanently delete ${label}? This can't be undone.`)) return;
+    setDeleting(true); setError('');
+    try {
+      const res = await adminFetch('/admin/enquiries/delete', { method: 'POST', body: JSON.stringify({ ids }) });
+      if (res.status === 401) { router.push('/admin/login'); return; }
+      if (!res.ok) { setError(res.status === 403 ? 'Only the account owner can delete enquiries.' : "Couldn't delete. Please try again."); return; }
+      // Step back a page if this one is now empty.
+      if (ids.length >= items.length && page > 1) setPage(p => p - 1); else load();
+    } catch {
+      setError("Couldn't reach the server. Please try again.");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <AdminShell>
@@ -73,7 +105,18 @@ export default function AdminDashboardPage() {
             <option value="responded">Responded</option>
             <option value="archived">Archived</option>
           </select>
+          {isOwner && selected.size > 0 && (
+            <button
+              onClick={() => deleteIds([...selected], `${selected.size} ${selected.size === 1 ? 'enquiry' : 'enquiries'}`)}
+              disabled={deleting}
+              className="ml-auto flex items-center gap-2 px-3 py-2 text-sm rounded-md border border-red-400/40 text-red-300 hover:bg-red-500/10 disabled:opacity-50 font-inter"
+              data-testid="delete-selected"
+            >
+              {deleting ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />} Delete selected ({selected.size})
+            </button>
+          )}
         </div>
+        {error && <p className="text-sm text-red-400 font-inter mb-4" role="alert">{error}</p>}
 
         {loading ? (
           <div className="flex items-center justify-center py-20"><Loader2 className="animate-spin text-frost-500" size={28} /></div>
@@ -84,17 +127,28 @@ export default function AdminDashboardPage() {
             <table className="w-full text-sm font-inter">
               <thead className="bg-white/10 text-frost-500 text-xs uppercase tracking-wider">
                 <tr>
+                  {isOwner && (
+                    <th className="px-4 py-3 w-10">
+                      <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all on this page" className="accent-neon-700" />
+                    </th>
+                  )}
                   <th className="text-left px-4 py-3">Type</th>
                   <th className="text-left px-4 py-3">Name</th>
                   <th className="text-left px-4 py-3">Company</th>
                   <th className="text-left px-4 py-3">Email</th>
                   <th className="text-left px-4 py-3">Status</th>
                   <th className="text-left px-4 py-3">Received</th>
+                  {isOwner && <th className="px-4 py-3"><span className="sr-only">Delete</span></th>}
                 </tr>
               </thead>
               <tbody>
                 {items.map(item => (
                   <tr key={item.id} className="border-t border-white/10 hover:bg-white/5 cursor-pointer" onClick={() => router.push(`/admin/enquiries/${item.id}`)} data-testid={`enquiry-row-${item.id}`}>
+                    {isOwner && (
+                      <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
+                        <input type="checkbox" checked={selected.has(item.id)} onChange={() => toggle(item.id)} aria-label={`Select enquiry from ${item.name}`} className="accent-neon-700" />
+                      </td>
+                    )}
                     <td className="px-4 py-3 text-frost-500">{TYPE_LABELS[item.type] || item.type}</td>
                     <td className="px-4 py-3 text-white">{item.name}</td>
                     <td className="px-4 py-3 text-frost-500">{item.company || '—'}</td>
@@ -103,6 +157,19 @@ export default function AdminDashboardPage() {
                       <span className={`px-2 py-0.5 rounded border text-xs ${STATUS_COLORS[item.status] || STATUS_COLORS.new}`}>{item.status}</span>
                     </td>
                     <td className="px-4 py-3 text-frost-500 whitespace-nowrap">{new Date(item.created_at).toLocaleString('en-GB')}</td>
+                    {isOwner && (
+                      <td className="px-4 py-3 text-right" onClick={e => e.stopPropagation()}>
+                        <button
+                          onClick={() => deleteIds([item.id], `the enquiry from ${item.name}`)}
+                          disabled={deleting}
+                          className="p-1.5 rounded text-frost-500 hover:text-red-300 hover:bg-red-500/10 disabled:opacity-50"
+                          aria-label={`Delete enquiry from ${item.name}`}
+                          title="Delete"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

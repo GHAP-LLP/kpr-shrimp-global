@@ -202,3 +202,32 @@ def test_legacy_owner_token_still_works(client, mock_db):
     token = jwt.encode({"sub": "admin", "exp": datetime.now(timezone.utc) + timedelta(hours=1)}, server.JWT_SECRET, algorithm="HS256")
     client.cookies.set("admin_session", token)
     assert client.get("/api/admin/me").json() == {"username": "admin", "role": "owner"}
+
+
+def test_owner_deletes_enquiry(client, mock_db, unique_ip):
+    login_owner(client, unique_ip)
+    assert client.delete("/api/admin/enquiries/e1").json() == {"ok": True, "deleted": 1}
+    assert mock_db.enquiries.delete_one.call_args[0][0] == {"id": "e1"}
+    mock_db.enquiries.delete_one = AsyncMock(return_value=MagicMock(deleted_count=0))
+    assert client.delete("/api/admin/enquiries/e1").status_code == 404
+
+
+def test_owner_bulk_deletes_enquiries(client, mock_db, unique_ip):
+    login_owner(client, unique_ip)
+    res = client.post("/api/admin/enquiries/delete", json={"ids": ["e1", "e2"]})
+    assert res.json() == {"ok": True, "deleted": 2}
+    assert mock_db.enquiries.delete_many.call_args[0][0] == {"id": {"$in": ["e1", "e2"]}}
+    assert client.post("/api/admin/enquiries/delete", json={"ids": []}).status_code == 422
+
+
+def test_member_cannot_delete_enquiries(client, mock_db, unique_ip):
+    mock_db.admin_users.find_one = AsyncMock(return_value=active_member())
+    client.post("/api/admin/login", json={"username": "simon@iaquatic.com", "password": MEMBER_PASSWORD}, headers=headers(unique_ip))
+    assert client.delete("/api/admin/enquiries/e1").status_code == 403
+    assert client.post("/api/admin/enquiries/delete", json={"ids": ["e1"]}).status_code == 403
+    mock_db.enquiries.delete_one.assert_not_called()
+    mock_db.enquiries.delete_many.assert_not_called()
+
+
+def test_delete_enquiry_requires_auth(client, mock_db):
+    assert client.delete("/api/admin/enquiries/e1").status_code == 401
