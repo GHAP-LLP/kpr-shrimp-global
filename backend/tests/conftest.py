@@ -42,6 +42,14 @@ def mock_db(monkeypatch):
         coll.count_documents = AsyncMock(return_value=0)
         coll.find = MagicMock(return_value=fake_cursor([]))
         setattr(fake_db, name, coll)
+    users = MagicMock()
+    users.create_index = AsyncMock()
+    users.insert_one = AsyncMock()
+    users.find_one = AsyncMock(return_value=None)
+    users.update_one = AsyncMock(return_value=MagicMock(matched_count=1))
+    users.delete_one = AsyncMock(return_value=MagicMock(deleted_count=1))
+    users.find = MagicMock(return_value=fake_cursor([]))
+    fake_db.admin_users = users
     monkeypatch.setattr(server, "db", fake_db)
     return fake_db
 

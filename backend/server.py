@@ -1,7 +1,9 @@
+import hashlib
 import html
 import logging
 import os
 import re
+import secrets
 import time
 import uuid
 from collections import defaultdict, deque
@@ -27,6 +29,7 @@ from fastapi import (
     Response,
 )
 from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo.errors import DuplicateKeyError
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from starlette.middleware.cors import CORSMiddleware
 
@@ -52,6 +55,17 @@ ADMIN_USERNAME = os.environ['ADMIN_USERNAME']
 ADMIN_PASSWORD_HASH = os.environ['ADMIN_PASSWORD_HASH']
 SESSION_COOKIE_NAME = "admin_session"
 SESSION_TTL_HOURS = 24
+
+# Team access: ADMIN_USERNAME (above) is the owner and the only account that can
+# manage access. Everyone else is a member in db.admin_users, invited by email,
+# who sets their own password through a one-time link.
+FRONTEND_BASE_URL = os.environ.get('FRONTEND_BASE_URL', 'https://iaquatic.com').rstrip('/')
+SETUP_LINK_TTL_DAYS = 7
+SETUP_LINK_RESEND_SECONDS = 60
+MIN_PASSWORD_LENGTH = 10
+# Checked against when the email is unknown, so a failed login takes the same
+# time whether or not the account exists.
+_DUMMY_PASSWORD_HASH = bcrypt.hashpw(b"timing-equaliser", bcrypt.gensalt()).decode()
 
 # Email notifications (optional — skipped if not configured)
 RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
@@ -91,6 +105,9 @@ async def lifespan(app: FastAPI):
         await db.prospect_companies.create_index("id", unique=True)
         await db.prospect_contacts.create_index("id", unique=True)
         await db.prospect_contacts.create_index("company_id")
+        await db.admin_users.create_index("id", unique=True)
+        await db.admin_users.create_index("email", unique=True)
+        await db.admin_users.create_index("setup_tokens.hash")
     except Exception:
         logger.exception("Failed to create indexes (continuing without them)")
     yield
@@ -133,6 +150,18 @@ def enquiry_rate_limit(request: Request) -> None:
 
 def login_rate_limit(request: Request) -> None:
     _rate_limit(request, "login", limit=5)
+
+
+def login_start_rate_limit(request: Request) -> None:
+    _rate_limit(request, "login-start", limit=10)
+
+
+def password_link_rate_limit(request: Request) -> None:
+    _rate_limit(request, "password-link", limit=3)
+
+
+def setup_rate_limit(request: Request) -> None:
+    _rate_limit(request, "setup", limit=10)
 
 
 # --- Models ---
@@ -198,8 +227,30 @@ class DocumentRequestCreate(EnquiryCreateBase):
 
 
 class AdminLogin(BaseModel):
+    # The owner signs in with ADMIN_USERNAME; team members with their email.
     username: str = Field(max_length=200)
     password: str = Field(max_length=200)
+
+
+class LoginStart(BaseModel):
+    identifier: str = Field(min_length=1, max_length=200)
+
+
+class PasswordLinkRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=200)
+
+
+class SetupCheck(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+
+
+class SetupComplete(SetupCheck):
+    password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=200)
+
+
+class InviteCreate(BaseModel):
+    email: EmailStr
+    send_email: bool = True
 
 
 class EnquiryStatusUpdate(BaseModel):
@@ -211,22 +262,155 @@ ENQUIRY_TYPES = Literal["sample_request", "contact", "document_request"]
 
 # --- Admin auth helpers ---
 
-def create_session_token(username: str) -> str:
+def create_session_token(username: str, role: str = "owner", session_version: int = 0) -> str:
     payload = {
         "sub": username,
+        "role": role,
+        "sv": session_version,
         "exp": datetime.now(timezone.utc) + timedelta(hours=SESSION_TTL_HOURS),
     }
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
 
 
-def get_current_admin(admin_session: Optional[str] = Cookie(default=None)) -> str:
+def _set_session_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        secure=True,
+        samesite="none",
+        max_age=SESSION_TTL_HOURS * 3600,
+        path="/",
+    )
+
+
+async def get_current_session(admin_session: Optional[str] = Cookie(default=None)) -> dict:
     if not admin_session:
         raise HTTPException(status_code=401, detail="Not authenticated")
     try:
         payload = jwt.decode(admin_session, JWT_SECRET, algorithms=["HS256"])
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Session expired or invalid")
-    return payload["sub"]
+    sub = payload.get("sub")
+    # Tokens issued before team access existed carry no role; they were all the owner's.
+    role = payload.get("role", "owner")
+    if role == "owner":
+        if sub != ADMIN_USERNAME:
+            raise HTTPException(status_code=401, detail="Session expired or invalid")
+        return {"username": sub, "role": "owner"}
+    # Members are re-checked on every request, so removing access or resetting a
+    # password ends their existing sessions immediately.
+    user = await db.admin_users.find_one({"email": sub, "status": "active"}, {"_id": 0, "session_version": 1})
+    if not user or user.get("session_version", 0) != payload.get("sv"):
+        raise HTTPException(status_code=401, detail="Session expired or invalid")
+    return {"username": sub, "role": "member"}
+
+
+async def get_current_admin(session: dict = Depends(get_current_session)) -> str:
+    return session["username"]
+
+
+async def require_owner(session: dict = Depends(get_current_session)) -> str:
+    if session["role"] != "owner":
+        raise HTTPException(status_code=403, detail="Only the account owner can manage access")
+    return session["username"]
+
+
+def _check_password(password: str, hashed: str) -> bool:
+    try:
+        return bcrypt.checkpw(password.encode(), hashed.encode())
+    except ValueError:
+        return False
+
+
+def _hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _new_setup_token() -> tuple:
+    """A one-time password-setup token. Only its hash is stored; the plain token
+    exists only in the emailed link (as a URL fragment, so it never reaches server logs)."""
+    token = secrets.token_urlsafe(32)
+    now = datetime.now(timezone.utc)
+    entry = {"hash": _hash_token(token), "expires_at": (now + timedelta(days=SETUP_LINK_TTL_DAYS)).isoformat()}
+    return f"{FRONTEND_BASE_URL}/admin/setup#token={token}", entry
+
+
+async def _issue_setup_link(user: dict) -> str:
+    url, entry = _new_setup_token()
+    # Keep the last few links valid so an emailed link and one the owner copied
+    # don't cancel each other out; all of them die once a password is set.
+    await db.admin_users.update_one(
+        {"id": user["id"]},
+        {"$push": {"setup_tokens": {"$each": [entry], "$slice": -5}},
+         "$set": {"setup_sent_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    return url
+
+
+def _setup_link_recently_sent(user: dict) -> bool:
+    sent = user.get("setup_sent_at")
+    if not sent:
+        return False
+    return datetime.now(timezone.utc) - datetime.fromisoformat(sent) < timedelta(seconds=SETUP_LINK_RESEND_SECONDS)
+
+
+async def _find_user_by_setup_token(token: str) -> Optional[dict]:
+    hashed = _hash_token(token)
+    user = await db.admin_users.find_one({"setup_tokens.hash": hashed}, {"_id": 0})
+    if not user:
+        return None
+    now = datetime.now(timezone.utc)
+    for entry in user.get("setup_tokens", []):
+        if entry.get("hash") == hashed and datetime.fromisoformat(entry["expires_at"]) > now:
+            return user
+    return None
+
+
+def email_configured() -> bool:
+    return bool(RESEND_API_KEY and RESEND_FROM_EMAIL)
+
+
+def send_email(to: str, subject: str, html_body: str) -> bool:
+    if not email_configured():
+        logger.warning("Email to %s skipped: Resend not configured", to)
+        return False
+    try:
+        resp = requests.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {RESEND_API_KEY}"},
+            json={"from": RESEND_FROM_EMAIL, "to": [to], "subject": subject, "html": html_body},
+            timeout=10,
+        )
+        if resp.status_code >= 400:
+            logger.error("Resend rejected email to %s: %s %s", to, resp.status_code, resp.text[:500])
+            return False
+        return True
+    except Exception:
+        logger.exception("Failed to send email to %s", to)
+        return False
+
+
+def send_setup_email(email: str, url: str, kind: str) -> None:
+    link = html.escape(url, quote=True)
+    if kind == "reset":
+        subject = "Reset your Indo Aquatic admin password"
+        intro = "We received a request to reset your password for the Indo Aquatic admin panel."
+        action = "Choose a new password"
+    else:
+        subject = "Your access to the Indo Aquatic admin panel"
+        intro = "You've been given access to the Indo Aquatic admin panel (enquiries and sales prospects)."
+        action = "Create your password"
+    body = (
+        f'<p>Hello,</p><p>{intro}</p>'
+        f'<p><a href="{link}" style="display:inline-block;padding:12px 20px;background:#C2410C;color:#fff;'
+        f'text-decoration:none;border-radius:6px;font-weight:600">{action}</a></p>'
+        f'<p>Or paste this link into your browser:<br>{link}</p>'
+        f'<p>The link works for {SETUP_LINK_TTL_DAYS} days and can be used once. Afterwards, sign in at '
+        f'{html.escape(FRONTEND_BASE_URL)}/admin/login with this email address and your password.</p>'
+        f'<p>If you weren\'t expecting this email, you can ignore it.</p>'
+    )
+    send_email(email, subject, body)
 
 
 def notify_admin_of_enquiry(kind: str, doc: dict) -> None:
@@ -235,28 +419,17 @@ def notify_admin_of_enquiry(kind: str, doc: dict) -> None:
     if not (RESEND_API_KEY and RESEND_FROM_EMAIL and ADMIN_NOTIFICATION_EMAIL):
         logger.warning("Enquiry %s stored but notification email skipped: Resend not configured", doc.get("id"))
         return
-    try:
-        skip_keys = ("id", "type", "status", "consent")
-        lines = [
-            f"<p><b>{html.escape(str(k))}:</b> {html.escape(str(v))}</p>"
-            for k, v in doc.items()
-            if k not in skip_keys
-        ]
-        resp = requests.post(
-            "https://api.resend.com/emails",
-            headers={"Authorization": f"Bearer {RESEND_API_KEY}"},
-            json={
-                "from": RESEND_FROM_EMAIL,
-                "to": [ADMIN_NOTIFICATION_EMAIL],
-                "subject": f"New {kind.replace('_', ' ')} enquiry — {doc.get('name', '')}",
-                "html": "".join(lines),
-            },
-            timeout=10,
-        )
-        if resp.status_code >= 400:
-            logger.error("Resend rejected notification for enquiry %s: %s %s", doc.get("id"), resp.status_code, resp.text[:500])
-    except Exception:
-        logger.exception("Failed to send admin notification email")
+    skip_keys = ("id", "type", "status", "consent")
+    lines = [
+        f"<p><b>{html.escape(str(k))}:</b> {html.escape(str(v))}</p>"
+        for k, v in doc.items()
+        if k not in skip_keys
+    ]
+    send_email(
+        ADMIN_NOTIFICATION_EMAIL,
+        f"New {kind.replace('_', ' ')} enquiry — {doc.get('name', '')}",
+        "".join(lines),
+    )
 
 
 def build_enquiry_doc(kind: str, payload: EnquiryCreateBase) -> dict:
@@ -332,28 +505,88 @@ async def create_document_request(payload: DocumentRequestCreate, background_tas
 
 # --- Admin routes ---
 
+@api_router.post("/admin/login/start", dependencies=[Depends(login_start_rate_limit)])
+async def admin_login_start(payload: LoginStart, background_tasks: BackgroundTasks):
+    """First step of sign-in. Someone who has been given access but hasn't set a
+    password yet is emailed a link to create one; everyone else is asked for their
+    password. Unknown emails get the same answer as real ones."""
+    identifier = payload.identifier.strip()
+    if identifier != ADMIN_USERNAME:
+        user = await db.admin_users.find_one({"email": identifier.lower()}, {"_id": 0})
+        if user and user.get("status") == "invited":
+            if not _setup_link_recently_sent(user):
+                url = await _issue_setup_link(user)
+                background_tasks.add_task(send_setup_email, user["email"], url, "invite")
+            return {"next": "check_email"}
+    return {"next": "password"}
+
+
 @api_router.post("/admin/login", dependencies=[Depends(login_rate_limit)])
 async def admin_login(payload: AdminLogin, request: Request, response: Response):
-    valid_username = payload.username == ADMIN_USERNAME
-    try:
-        valid_password = bcrypt.checkpw(payload.password.encode(), ADMIN_PASSWORD_HASH.encode())
-    except ValueError:
-        logger.error("ADMIN_PASSWORD_HASH is not a valid bcrypt hash — admin login is unusable until it is fixed")
-        valid_password = False
-    if not (valid_username and valid_password):
-        logger.warning("Failed admin login attempt for username %r from %s", payload.username, _client_ip(request))
-        raise HTTPException(status_code=401, detail="Invalid username or password")
+    identifier = payload.username.strip()
+    if identifier == ADMIN_USERNAME:
+        try:
+            valid = bcrypt.checkpw(payload.password.encode(), ADMIN_PASSWORD_HASH.encode())
+        except ValueError:
+            logger.error("ADMIN_PASSWORD_HASH is not a valid bcrypt hash — owner login is unusable until it is fixed")
+            valid = False
+        token = create_session_token(ADMIN_USERNAME, "owner") if valid else None
+    else:
+        user = await db.admin_users.find_one({"email": identifier.lower()}, {"_id": 0})
+        hashed = user.get("password_hash") if user and user.get("status") == "active" else None
+        valid = _check_password(payload.password, hashed or _DUMMY_PASSWORD_HASH) and bool(hashed)
+        token = None
+        if valid:
+            await db.admin_users.update_one(
+                {"id": user["id"]}, {"$set": {"last_login_at": datetime.now(timezone.utc).isoformat()}}
+            )
+            token = create_session_token(user["email"], "member", user.get("session_version", 0))
+    if not token:
+        logger.warning("Failed admin login attempt for %r from %s", identifier, _client_ip(request))
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
+    _set_session_cookie(response, token)
+    return {"ok": True}
 
-    token = create_session_token(payload.username)
-    response.set_cookie(
-        key=SESSION_COOKIE_NAME,
-        value=token,
-        httponly=True,
-        secure=True,
-        samesite="none",
-        max_age=SESSION_TTL_HOURS * 3600,
-        path="/",
-    )
+
+@api_router.post("/admin/password-link", dependencies=[Depends(password_link_rate_limit)])
+async def admin_password_link(payload: PasswordLinkRequest, background_tasks: BackgroundTasks):
+    """'Forgot password' for team members. Always answers the same way so it can't
+    be used to find out which emails have access."""
+    user = await db.admin_users.find_one({"email": payload.email.strip().lower()}, {"_id": 0})
+    if user and not _setup_link_recently_sent(user):
+        url = await _issue_setup_link(user)
+        kind = "reset" if user.get("status") == "active" else "invite"
+        background_tasks.add_task(send_setup_email, user["email"], url, kind)
+    return {"ok": True}
+
+
+@api_router.post("/admin/setup/check", dependencies=[Depends(setup_rate_limit)])
+async def admin_setup_check(payload: SetupCheck):
+    user = await _find_user_by_setup_token(payload.token)
+    if not user:
+        raise HTTPException(status_code=400, detail="This link has expired or has already been used.")
+    return {"email": user["email"], "kind": "reset" if user.get("status") == "active" else "invite"}
+
+
+@api_router.post("/admin/setup", dependencies=[Depends(setup_rate_limit)])
+async def admin_setup(payload: SetupComplete, response: Response):
+    user = await _find_user_by_setup_token(payload.token)
+    if not user:
+        raise HTTPException(status_code=400, detail="This link has expired or has already been used.")
+    now = datetime.now(timezone.utc).isoformat()
+    session_version = user.get("session_version", 0) + 1
+    changes = {
+        "password_hash": bcrypt.hashpw(payload.password.encode(), bcrypt.gensalt()).decode(),
+        "status": "active",
+        "session_version": session_version,
+        "last_login_at": now,
+        "password_set_at": now,
+    }
+    if not user.get("activated_at"):
+        changes["activated_at"] = now
+    await db.admin_users.update_one({"id": user["id"]}, {"$set": changes, "$unset": {"setup_tokens": ""}})
+    logger.info("Admin password set for %s", user["email"])
+    _set_session_cookie(response, create_session_token(user["email"], "member", session_version))
     return {"ok": True}
 
 
@@ -372,8 +605,68 @@ async def admin_logout(response: Response):
 
 
 @api_router.get("/admin/me")
-async def admin_me(admin: str = Depends(get_current_admin)):
-    return {"username": admin}
+async def admin_me(session: dict = Depends(get_current_session)):
+    return session
+
+
+# --- Team access (owner only) ---
+
+USER_PUBLIC_FIELDS = ("id", "email", "role", "status", "invited_by", "invited_at", "activated_at",
+                      "last_login_at", "setup_sent_at")
+
+
+def _public_user(user: dict) -> dict:
+    return {k: user.get(k) for k in USER_PUBLIC_FIELDS}
+
+
+@api_router.get("/admin/users")
+async def list_admin_users(owner: str = Depends(require_owner)):
+    users = await db.admin_users.find({}, {"_id": 0, "password_hash": 0, "setup_tokens": 0}).sort("invited_at", 1).to_list(500)
+    return {"owner": ADMIN_USERNAME, "users": [_public_user(u) for u in users], "email_configured": email_configured()}
+
+
+@api_router.post("/admin/users")
+async def invite_admin_user(payload: InviteCreate, background_tasks: BackgroundTasks, owner: str = Depends(require_owner)):
+    email = str(payload.email).strip().lower()
+    url, entry = _new_setup_token()
+    now = datetime.now(timezone.utc).isoformat()
+    doc = {
+        "id": uuid.uuid4().hex, "email": email, "role": "member", "status": "invited",
+        "invited_by": owner, "invited_at": now, "session_version": 0,
+        "setup_tokens": [entry], "setup_sent_at": now if payload.send_email else None,
+    }
+    try:
+        await db.admin_users.insert_one(dict(doc))
+    except DuplicateKeyError:
+        raise HTTPException(status_code=409, detail="That email already has access.")
+    emailed = payload.send_email and email_configured()
+    if emailed:
+        background_tasks.add_task(send_setup_email, email, url, "invite")
+    logger.info("Admin access granted to %s by %s", email, owner)
+    return {"user": _public_user(doc), "setup_url": url, "email_sent": emailed}
+
+
+@api_router.post("/admin/users/{user_id}/link")
+async def resend_admin_user_link(user_id: str, background_tasks: BackgroundTasks, send_email: bool = True,
+                                 owner: str = Depends(require_owner)):
+    user = await db.admin_users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    url = await _issue_setup_link(user)
+    emailed = send_email and email_configured()
+    if emailed:
+        kind = "reset" if user.get("status") == "active" else "invite"
+        background_tasks.add_task(send_setup_email, user["email"], url, kind)
+    return {"setup_url": url, "email_sent": emailed}
+
+
+@api_router.delete("/admin/users/{user_id}")
+async def remove_admin_user(user_id: str, owner: str = Depends(require_owner)):
+    result = await db.admin_users.delete_one({"id": user_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    logger.info("Admin access %s removed by %s", user_id, owner)
+    return {"ok": True}
 
 
 @api_router.get("/admin/enquiries")
