@@ -2,13 +2,14 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Inbox, Building2, Users, LogOut, KeyRound, Lock } from 'lucide-react';
+import { Inbox, Building2, Users, LogOut, KeyRound, Lock, Fish } from 'lucide-react';
 import { adminFetch } from '@/lib/adminApi';
 
 const TABS = [
   { href: '/admin', label: 'Enquiries', icon: Inbox, match: p => p === '/admin' || p.startsWith('/admin/enquiries') },
   { href: '/admin/prospects', label: 'Prospects', icon: Building2, match: p => p.startsWith('/admin/prospects') },
   { href: '/admin/contacts', label: 'Contacts', icon: Users, match: p => p.startsWith('/admin/contacts') },
+  { href: '/admin/billingsgate', label: 'Billingsgate', icon: Fish, match: p => p.startsWith('/admin/billingsgate') },
   { href: '/admin/access', label: 'Access', icon: KeyRound, match: p => p.startsWith('/admin/access'), ownerOnly: true },
 ];
 

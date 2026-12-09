@@ -154,3 +154,16 @@ def test_create_prospect(admin, mock_db):
     assert body["id"].startswith("new-fish-co-")
     assert body["stage"] == "new"
     mock_db.prospect_companies.insert_one.assert_awaited_once()
+
+
+def test_market_leads_lists_billingsgate_traders(admin, mock_db):
+    from conftest import fake_cursor
+    mock_db.prospect_companies.find = MagicMock(return_value=fake_cursor([{"id": "bg-1", "name": "Fish Co", "google_rating": "4.5 (20)"}]))
+    res = admin.get("/api/admin/market-leads")
+    assert res.json()["items"][0]["google_rating"] == "4.5 (20)"
+    assert mock_db.prospect_companies.find.call_args[0][0] == {"source_type": "billingsgate"}
+    assert admin.get("/api/admin/market-leads?market=other").status_code == 422
+
+
+def test_market_leads_requires_auth(client):
+    assert client.get("/api/admin/market-leads").status_code == 401

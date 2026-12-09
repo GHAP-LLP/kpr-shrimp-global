@@ -28,7 +28,7 @@ const DETAIL_FIELDS = [
   ['certifications', 'Certifications held or required'], ['current_suppliers_known', 'Known current suppliers'],
   ['recent_news', 'Recent news'], ['trading_names', 'Trading names'], ['legal_form', 'Legal form'],
   ['outreach_eligibility', 'UK email rules'], ['companies_house_no', 'Companies House number'],
-  ['incorporated', 'Incorporated'], ['sic_codes', 'SIC codes'], ['food_hygiene_rating', 'Food hygiene rating'],
+  ['incorporated', 'Incorporated'], ['sic_codes', 'SIC codes'], ['food_hygiene_rating', 'Food hygiene rating'], ['google_rating', 'Google rating'],
   ['opening_hours', 'Opening hours'], ['address', 'Address'], ['postcode', 'Postcode'], ['confidence', 'How reliable this research is'],
 ];
 
@@ -230,6 +230,7 @@ export default function ProspectDetailPage() {
             <p className="text-frost-500 text-sm font-inter">{[doc.segment, doc.town].filter(Boolean).join(' · ')}</p>
             <div className="flex flex-wrap gap-2 mt-3">
               <Badge className={prawn.badge}>{prawn.label}</Badge>
+              {doc.source_type === 'billingsgate' && <Badge className="bg-white/5 text-frost-500 border-white/10">Billingsgate Market trader</Badge>}
               {doc.source_type === 'longlist' && <Badge className="bg-white/5 text-frost-500 border-white/10">Longlist: not yet researched</Badge>}
               {doc.based_in_area && <Badge className="bg-white/5 text-frost-500 border-white/10">Based in Bucks / MK</Badge>}
             </div>

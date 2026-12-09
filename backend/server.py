@@ -758,7 +758,7 @@ COMPANY_TEXT_FIELDS = (
     "delivery_area", "certifications", "current_suppliers_known", "buying_structure",
     "how_to_become_supplier", "food_hygiene_rating", "opening_hours", "social_links", "recent_news",
     "sales_angle", "red_flags", "confidence", "outreach_eligibility", "trading_names", "dossier_md",
-    "source_type",
+    "source_type", "google_rating",
 )
 CONTACT_TEXT_FIELDS = (
     "name", "role", "company_name", "linkedin_url", "linkedin_headline", "location_shown", "match",
@@ -861,13 +861,34 @@ async def prospects_summary(admin: str = Depends(get_current_admin)):
         due += bool(c.get("next_action_date")) and c["next_action_date"] <= today and c.get("stage") not in ("won", "lost", "not_a_fit")
     return {
         "companies": len(companies),
-        "researched": sum(1 for c in companies if c.get("source_type") != "longlist"),
+        "researched": sum(1 for c in companies if c.get("source_type") not in ("longlist", "billingsgate")),
+        "billingsgate": sum(1 for c in companies if c.get("source_type") == "billingsgate"),
         "contacts": contacts_total,
         "stocks_prawns": prawns,
         "follow_ups_due": due,
         "by_stage": by_stage,
         "by_priority": by_priority,
     }
+
+
+# Market traders (e.g. Billingsgate) are prospects too, so they share the pipeline
+# fields and detail page, but their tab needs the card fields in one call.
+MARKET_LEAD_FIELDS = {
+    "_id": 0, "id": 1, "name": 1, "address": 1, "postcode": 1, "phone": 1, "general_email": 1,
+    "website": 1, "food_hygiene_rating": 1, "google_rating": 1, "what_they_sell": 1,
+    "prawn_status": 1, "frozen_prawn_evidence": 1, "customers_served": 1, "opening_hours": 1,
+    "red_flags": 1, "stage": 1, "priority": 1, "next_action": 1, "next_action_date": 1,
+    "last_contacted_at": 1, "segment": 1,
+}
+
+
+@api_router.get("/admin/market-leads")
+async def list_market_leads(
+    market: Literal["billingsgate"] = "billingsgate",
+    admin: str = Depends(get_current_admin),
+):
+    items = await db.prospect_companies.find({"source_type": market}, MARKET_LEAD_FIELDS).sort("name", 1).to_list(1000)
+    return {"items": items, "total": len(items)}
 
 
 @api_router.get("/admin/prospects")
@@ -877,7 +898,7 @@ async def list_prospects(
     stage: Optional[PROSPECT_STAGES] = None,
     prawn: Optional[Literal["YES", "NO", "UNKNOWN"]] = None,
     segment: Optional[str] = Query(None, max_length=200),
-    source_type: Optional[Literal["researched", "longlist"]] = None,
+    source_type: Optional[Literal["researched", "longlist", "billingsgate"]] = None,
     admin: str = Depends(get_current_admin),
 ):
     query: dict = {}

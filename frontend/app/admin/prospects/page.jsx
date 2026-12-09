@@ -97,7 +97,11 @@ export default function ProspectsPage() {
 
   const set = (key, value) => setFilters(f => ({ ...f, [key]: f[key] === value && key !== 'search' ? '' : value }));
 
-  const listItems = useMemo(() => items.filter(i => filters.list === 'all' || (filters.list === 'longlist' ? i.source_type === 'longlist' : i.source_type !== 'longlist')), [items, filters.list]);
+  const listItems = useMemo(() => items.filter(i => {
+    if (filters.list === 'all') return true;
+    if (filters.list === 'longlist' || filters.list === 'billingsgate') return i.source_type === filters.list;
+    return i.source_type !== 'longlist' && i.source_type !== 'billingsgate';
+  }), [items, filters.list]);
   const segments = useMemo(() => [...new Set(listItems.map(i => i.segment).filter(Boolean))].sort(), [listItems]);
   const stageCounts = useMemo(() => listItems.reduce((acc, i) => { acc[i.stage || 'new'] = (acc[i.stage || 'new'] || 0) + 1; return acc; }, {}), [listItems]);
 
@@ -149,7 +153,7 @@ export default function ProspectsPage() {
         <>
           {summary && (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
-              <StatTile label="Researched companies" value={summary.researched} hint={summary.companies > summary.researched ? `+${summary.companies - summary.researched} on longlist` : null} onClick={() => setFilters({ ...DEFAULT_FILTERS, list: 'researched' })} active={false} />
+              <StatTile label="Researched companies" value={summary.researched} hint={summary.companies - summary.researched - (summary.billingsgate || 0) > 0 ? `+${summary.companies - summary.researched - (summary.billingsgate || 0)} on longlist` : null} onClick={() => setFilters({ ...DEFAULT_FILTERS, list: 'researched' })} active={false} />
               <StatTile label="Pursue first" value={summary.by_priority?.['1'] || 0} onClick={() => set('priority', '1')} active={filters.priority === '1'} />
               <StatTile label="Stock frozen prawns" value={summary.stocks_prawns} onClick={() => set('prawn', 'YES')} active={filters.prawn === 'YES'} />
               <StatTile label="Follow-ups due" value={summary.follow_ups_due} hint="next action today or earlier" onClick={() => set('stage', 'due')} active={filters.stage === 'due'} />
@@ -180,6 +184,7 @@ export default function ProspectsPage() {
             <select value={filters.list} onChange={e => setFilters(f => ({ ...f, list: e.target.value }))} className={SELECT} aria-label="Which list">
               <option value="researched">Researched</option>
               <option value="longlist">Longlist (not researched)</option>
+              <option value="billingsgate">Billingsgate Market traders</option>
               <option value="all">All companies</option>
             </select>
             <select value={filters.priority} onChange={e => setFilters(f => ({ ...f, priority: e.target.value }))} className={SELECT} aria-label="Priority">
