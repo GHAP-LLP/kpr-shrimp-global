@@ -2,11 +2,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Loader2, Search, Phone, Globe, Mail, Download, Star, MapPin } from 'lucide-react';
+import { Loader2, Search, Phone, Globe, Mail, Download, Star, MapPin, AlertTriangle } from 'lucide-react';
 import AdminShell from '@/components/admin/AdminShell';
 import { adminFetch } from '@/lib/adminApi';
 import {
-  STAGES, STAGE_BY_ID, PRAWN, Badge, LoadError, INPUT, SELECT, GHOST_BUTTON,
+  STAGES, STAGE_BY_ID, PRAWN, PRIORITY_BY_ID, Badge, LoadError, INPUT, SELECT, GHOST_BUTTON,
   extractPhones, extractEmails, telHref, safeUrl,
 } from '@/components/admin/prospectUi';
 
@@ -102,7 +102,7 @@ export default function BillingsgatePage() {
       if (filters.contact === 'phone' && !i.phone) return false;
       if (filters.contact === 'website' && !i.website) return false;
       return true;
-    });
+    }).sort((a, b) => (a.priority || '3').localeCompare(b.priority || '3') || a.name.localeCompare(b.name));
   }, [items, filters]);
 
   const stats = useMemo(() => {
@@ -207,11 +207,19 @@ export default function BillingsgatePage() {
                     const site = safeUrl(item.website || '');
                     const prawn = PRAWN[item.prawn_status] || PRAWN.UNKNOWN;
                     const stage = STAGE_BY_ID[item.stage] || STAGE_BY_ID.new;
+                    const priority = PRIORITY_BY_ID[item.priority];
+                    const oldContact = /2015/.test(item.phone || '');
                     return (
                       <tr key={item.id} className="align-top hover:bg-white/[0.03]">
                         <td className="px-4 py-3">
                           <Link href={`/admin/prospects/${item.id}`} className="text-white font-medium hover:underline">{item.name}</Link>
                           <p className="text-xs text-frost-500 mt-0.5" title={item.address}>{standOf(item.address)}</p>
+                          {item.priority === '1' && <Badge className={`${priority.badge} mt-1.5`}>Top lead</Badge>}
+                          {item.red_flags && (
+                            <p className="flex gap-1 text-xs text-amber-300 mt-1.5 max-w-[240px]">
+                              <AlertTriangle size={12} className="shrink-0 mt-0.5" aria-hidden="true" /> {item.red_flags}
+                            </p>
+                          )}
                         </td>
                         <td className="px-4 py-3 space-y-1.5">
                           <HygieneBadge text={item.food_hygiene_rating} />
@@ -226,7 +234,8 @@ export default function BillingsgatePage() {
                             <a key={p} href={telHref(p)} className="flex items-center gap-1.5 text-white hover:text-neon-500 whitespace-nowrap">
                               <Phone size={13} aria-hidden="true" /> {p}
                             </a>
-                          )) : <span className="text-frost-500 text-xs">{item.phone || 'Not found'}</span>}
+                          )) : <span className="text-frost-500 text-xs">{item.phone || 'Not found — visit the stand'}</span>}
+                          {phones.length > 0 && oldContact && <p className="text-[11px] text-frost-500 mt-1">From 2015 market list — may be out of date</p>}
                         </td>
                         <td className="px-4 py-3 space-y-1">
                           {site && (
