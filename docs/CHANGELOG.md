@@ -34,6 +34,7 @@ Loaded the Indo Aquatic Ltd Company Profile (13-page PDF) into the website: real
 
 ### Pending / Next steps
 - [x] Deployed to production (iaquatic.com) via preview → promote. Previous production deployment for rollback: `frontend-lbzjdkzw8-prashanthketha-9745s-projects.vercel.app`.
+- [x] `/for-suppliers` deployed to production (iaquatic.com/for-suppliers) via preview → promote. Previous production deployment for rollback: `frontend-gukfet0kv-prashanthketha-9745s-projects.vercel.app`.
 - [ ] Branch `company-profile-site-update` is pushed but not merged into `main`.
 - [ ] Pacific Seafood is shown by name only: the logo in the PDF is white-on-cream and unusable. Supply a proper logo file.
 - [ ] The profile says direct FCL Nellore → UK port and does not mention UK cold storage at Grimsby / Hull or a wider partner network, both of which the site still states. Confirm which is current.
