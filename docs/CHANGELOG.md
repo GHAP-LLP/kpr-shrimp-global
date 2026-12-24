@@ -30,6 +30,7 @@ Loaded the Indo Aquatic Ltd Company Profile (13-page PDF) into the website: real
 - [x] Owner decisions (see CLAUDE.md "Content caveats"): group / company / family names, certificate numbers and the plant postal address stay off the site for now and are stored in the git-ignored `private/company-profile/`; buyer names and logos are shown; ISO 22000, FSSC 22000, ASC and EU Approved stay listed.
 
 - [x] Design pass (owner approved): dark token `frost-900` moved from slate `#1E293B` to deep navy `#0C2340` (contrast with orange and muted text improves); Home leads with real hero photos, a buyer logo strip and the family story before certifications; certification seals replaced by text cards (`CertCard`); About gets jump links and swipeable photo rows on phones.
+- [x] New unlisted page `/for-suppliers` (director's brief): a supplier-facing profile of Indo Aquatic for producers and packers in other countries, about IAL only. The first, text-led version was rejected by the owner as "too much information", so it was rebuilt around an interactive supply map (pick where you produce and a market; routes and that market's buyers appear), photo tiles for the range, an "Are we a fit?" checklist and a four-step track. No nav or footer link, not in the sitemap, `noindex`. Prints as a five-page A4 PDF (copies in the git-ignored `private/supplier-profile/`). New: `src/components/suppliers/`, `src/data/supplyMap.js`, `public/images/world-dots.svg`, `scripts/gen-world-dots.mjs`; the contact form gained a "Supplying to Indo Aquatic" enquiry type.
 
 ### Pending / Next steps
 - [x] Deployed to production (iaquatic.com) via preview → promote. Previous production deployment for rollback: `frontend-lbzjdkzw8-prashanthketha-9745s-projects.vercel.app`.
@@ -37,6 +38,8 @@ Loaded the Indo Aquatic Ltd Company Profile (13-page PDF) into the website: real
 - [ ] Pacific Seafood is shown by name only: the logo in the PDF is white-on-cream and unusable. Supply a proper logo file.
 - [ ] The profile says direct FCL Nellore → UK port and does not mention UK cold storage at Grimsby / Hull or a wider partner network, both of which the site still states. Confirm which is current.
 - [ ] `private/` is local only (not in git) — keep a backup of the folder.
+- [ ] `/for-suppliers` for the director to confirm: Canada is named but the profile evidences only US buyers; the four producing regions on the map are illustrative; the four steps and the "what we look for" list were drafted from existing site statements, not a written IAL procedure; the hero photo is stock.
+- [ ] `/for-suppliers` uses "supplier" both for IAL and for the reader; the owner chose to leave the wording as is for now (24 Dec).
 
 ---
 

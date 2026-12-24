@@ -150,3 +150,82 @@ body {
 .swipe-row::-webkit-scrollbar {
     display: none;
 }
+
+/* Print / save-as-PDF: drop the site chrome and keep brand colours, so a page
+   such as /for-suppliers can be handed over as a document. */
+/* /for-suppliers — interactive supply map and buyer logo marquee */
+.supply-route {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: supply-draw 1.1s ease-out forwards;
+}
+@keyframes supply-draw {
+    to { stroke-dashoffset: 0; }
+}
+.supply-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: supply-pulse 2.2s ease-out infinite;
+}
+@keyframes supply-pulse {
+    0% { transform: scale(0.8); opacity: 0.7; }
+    100% { transform: scale(3.2); opacity: 0; }
+}
+.supply-pin:hover circle:last-of-type {
+    stroke: #FFFFFF;
+}
+.logo-marquee-wrap {
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+    mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
+.logo-marquee {
+    display: flex;
+    width: max-content;
+    animation: logo-marquee 45s linear infinite;
+}
+.logo-marquee:hover {
+    animation-play-state: paused;
+}
+.logo-marquee-set {
+    display: flex;
+    gap: 1rem;
+    padding-right: 1rem;
+}
+@keyframes logo-marquee {
+    to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .supply-route { animation: none; stroke-dashoffset: 0; }
+    .supply-pulse, .supply-traveller { display: none; }
+    .logo-marquee-wrap { overflow-x: auto; -webkit-mask-image: none; mask-image: none; }
+    .logo-marquee { animation: none; }
+    .logo-marquee-copy { display: none; }
+}
+
+@media print {
+    .supply-route { animation: none; stroke-dashoffset: 0; }
+    .supply-pulse, .supply-traveller { display: none; }
+    .logo-marquee-wrap { -webkit-mask-image: none; mask-image: none; }
+    .logo-marquee { animation: none; width: auto; display: block; }
+    .logo-marquee-set { flex-wrap: wrap; justify-content: center; gap: 0.5rem; padding: 0 1.5rem; }
+    .logo-marquee-copy { display: none; }
+    [data-testid="navbar"],
+    [data-testid="footer"],
+    [data-testid="whatsapp-button"],
+    [data-testid="scroll-top-button"],
+    .skip-link {
+        display: none !important;
+    }
+    * {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+    li, aside {
+        break-inside: avoid;
+    }
+    @page {
+        size: A4;
+        margin: 0;
+    }
+}

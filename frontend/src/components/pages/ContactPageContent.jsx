@@ -17,6 +17,7 @@ const ENQUIRY_TYPES = [
   'Wider seafood range (shellfish / fish)',
   'Technical & QA',
   'Documentation & certification',
+  'Supplying to Indo Aquatic (producers & packers)',
   'Other',
 ];
 
