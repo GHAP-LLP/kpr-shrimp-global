@@ -32,7 +32,8 @@ Loaded the Indo Aquatic Ltd Company Profile (13-page PDF) into the website: real
 - [x] Design pass (owner approved): dark token `frost-900` moved from slate `#1E293B` to deep navy `#0C2340` (contrast with orange and muted text improves); Home leads with real hero photos, a buyer logo strip and the family story before certifications; certification seals replaced by text cards (`CertCard`); About gets jump links and swipeable photo rows on phones.
 
 ### Pending / Next steps
-- [ ] Not deployed yet — deploy from `frontend/` with the Vercel CLI when approved.
+- [x] Deployed to production (iaquatic.com) via preview → promote. Previous production deployment for rollback: `frontend-lbzjdkzw8-prashanthketha-9745s-projects.vercel.app`.
+- [ ] Branch `company-profile-site-update` is pushed but not merged into `main`.
 - [ ] Pacific Seafood is shown by name only: the logo in the PDF is white-on-cream and unusable. Supply a proper logo file.
 - [ ] The profile says direct FCL Nellore → UK port and does not mention UK cold storage at Grimsby / Hull or a wider partner network, both of which the site still states. Confirm which is current.
 - [ ] `private/` is local only (not in git) — keep a backup of the folder.
