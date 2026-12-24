@@ -59,7 +59,7 @@ export default function ContactPageContent() {
           <Breadcrumb items={[{ label: 'Contact' }]} />
           <p className="text-xs font-semibold tracking-[0.2em] uppercase text-neon-500 font-inter mt-6 mb-3">Indo Aquatic</p>
           <h1 className="font-fraunces text-4xl text-white mb-3" data-testid="contact-h1">Contact us</h1>
-          <p className="text-frost-500 max-w-xl font-inter">Get in touch to discuss supply requirements or find out more about our products.</p>
+          <p className="text-frost-500 max-w-2xl font-inter">We welcome enquiries from distributors, buyers and food service operators — whether for a trial shipment, a price schedule or a long-term supply arrangement. We will also share our full CSR Report on request.</p>
         </div>
       </div>
 
@@ -88,7 +88,7 @@ export default function ContactPageContent() {
 
             <div className="bg-white border border-ice-300 rounded-xl p-6 shadow-sm">
               <h3 className="font-fraunces text-base text-ink-900 mb-2">Response times</h3>
-              <p className="text-xs text-frost-700 leading-relaxed font-inter">Sales enquiries: within 2 business days.<br />Technical &amp; QA queries: within 3 business days.<br />Office hours: Mon–Fri, 09:00–17:30 UK time.</p>
+              <p className="text-xs text-frost-700 leading-relaxed font-inter">Sales enquiries: pricing and availability within 24 hours.<br />Technical &amp; QA queries: within 3 business days.<br />Office hours: Mon–Fri, 09:00–17:30 UK time.</p>
             </div>
 
           </div>
@@ -98,7 +98,7 @@ export default function ContactPageContent() {
               <div className="bg-white border border-ice-300 rounded-xl p-12 shadow-sm text-center flex flex-col items-center justify-center min-h-[400px]" data-testid="contact-success">
                 <CheckCircle size={48} className="text-neon-700 mb-4" />
                 <h2 className="font-fraunces text-2xl text-ink-900 mb-2">Message sent</h2>
-                <p className="text-frost-700 font-inter mb-6">Thank you for getting in touch. We'll respond within 2 business days.</p>
+                <p className="text-frost-700 font-inter mb-6">Thank you for getting in touch. We respond to sales enquiries within 24 hours, and to technical queries within 3 business days.</p>
                 <div className="flex flex-col sm:flex-row gap-3">
                   <Link href="/products" className="px-5 py-2.5 bg-neon-700 hover:bg-neon-800 text-white text-sm font-semibold rounded-md transition-colors font-inter">Browse our products</Link>
                   <button onClick={resetForm} className="px-5 py-2.5 border border-ice-300 text-frost-700 hover:text-ink-900 hover:border-frost-500 text-sm font-semibold rounded-md transition-colors font-inter" data-testid="contact-send-another">Send another message</button>

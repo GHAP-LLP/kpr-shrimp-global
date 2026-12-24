@@ -11,14 +11,25 @@ const ROTATE_MS = 8000;
 const SLIDES = [
   {
     id: 'seafood',
-    // Prawns + whole fish in one frame — matches the seafood-wide headline.
-    image: '/images/heroSeafood.jpg',
+    // Real photo: production floor at the group's North Rajupalem unit.
+    image: '/images/facility/productionFloorHero.jpg',
     eyebrow: 'Indo Aquatic Ltd',
     tagline: 'Premium Seafood. Global Standards.',
     title: 'A leading seafood supplier to the UK & EU.',
     body: 'Frozen prawns is our specialism — raw, cooked, and value-added — supplied alongside shellfish, whole fish, and fillets through our own farms and global distribution network.',
     primary: { href: '/contact', label: 'Contact us' },
     secondary: { href: '/products', label: 'View our range' },
+  },
+  {
+    id: 'story',
+    // Real photo: paddle-wheel aeration on the group's BAP-certified ponds.
+    image: '/images/farm/paddleWheelAerationHero.jpg',
+    eyebrow: 'Our Story',
+    tagline: 'A family built on the waters of Nellore.',
+    title: 'Three generations. One coastline.',
+    body: "Our grandparents farmed the tidal ponds. Our parents built the peeling sheds. Today our family's group runs BAP-certified farms and two certified processing units — and Indo Aquatic brings that harvest directly to the UK & EU.",
+    primary: { href: '/about#our-story', label: 'Read our story' },
+    secondary: { href: '/contact', label: 'Contact us' },
   },
   {
     id: 'prawns',
@@ -56,14 +67,14 @@ export default function HeroSection() {
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >
-      {/* Both slide images stay mounted; opacity crossfade avoids reload flashes. */}
+      {/* All slide images stay mounted; opacity crossfade avoids reload flashes. */}
       <div className="absolute inset-y-0 right-0 w-full lg:w-[58%] hidden lg:block pointer-events-none">
         {SLIDES.map((s, i) => (
           <img
             key={s.id}
             src={s.image}
             alt=""
-            // Slide 2 loads lazily so it isn't fetched before first paint
+            // Later slides load lazily so they aren't fetched before first paint
             // (and not at all on mobile, where the image pane is hidden).
             {...(i === 0 ? { fetchPriority: 'high' } : { loading: 'lazy' })}
             className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${i === active ? 'opacity-100' : 'opacity-0'}`}

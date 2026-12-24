@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  --frost-900: #1E293B;
+  --frost-900: #0C2340;
   --frost-700: #475569;
   --frost-500: #94A3B8;
   --neon-500: #F97316;
@@ -139,4 +139,14 @@ body {
         border-top-color: inherit;
         border-bottom-color: inherit;
     }
+}
+
+/* Phone-width swipe rows (photo galleries, logo strip): hide the scrollbar,
+   keep touch scrolling. From `sm` up these become ordinary grids. */
+.swipe-row {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+.swipe-row::-webkit-scrollbar {
+    display: none;
 }

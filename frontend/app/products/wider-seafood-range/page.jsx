@@ -8,7 +8,7 @@ import { FadeUp, FadeUpGrid, FadeUpItem } from '@/components/FadeUp';
 
 export const metadata = buildMetadata({
   title: 'Wider Seafood Range',
-  description: 'Frozen shellfish, whole fish, and fillets for UK trade buyers — delivered through our global distribution network with the same specification discipline, documentation, and cold-chain standards as our core prawn range.',
+  description: 'Frozen cuttlefish, squid, shellfish, whole fish, and fillets for UK trade buyers — available on enquiry, with the same specification discipline, documentation, and cold-chain standards as our core prawn range.',
   path: '/products/wider-seafood-range',
 });
 
@@ -40,7 +40,7 @@ export default function WiderSeafoodRangePage() {
           <p className="text-xs font-semibold tracking-[0.2em] uppercase text-neon-500 font-inter mt-6 mb-3">Beyond Prawns</p>
           <h1 className="font-fraunces text-4xl sm:text-5xl text-white mb-3" data-testid="wider-range-h1">Wider Seafood Range</h1>
           <p className="text-xl text-neon-500 font-medium mb-3 font-inter">Supplied to your requirement. Held to our standards.</p>
-          <p className="text-frost-500 max-w-2xl font-inter">Alongside our core prawn range, we supply frozen shellfish, whole fish, and fillets through our global distribution network — with the same specification discipline, documentation, and unbroken cold chain. The range is shaped by what your operation needs, not a fixed catalogue.</p>
+          <p className="text-frost-500 max-w-2xl font-inter">Alongside our core prawn range, we supply frozen cuttlefish, squid and fin-fish — shellfish, whole fish, and fillets — sourced through our group's established export network and available on enquiry, with the same specification discipline, documentation, and unbroken cold chain. The range is shaped by what your operation needs, not a fixed catalogue.</p>
         </div>
       </div>
 

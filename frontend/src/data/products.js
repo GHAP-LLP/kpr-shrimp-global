@@ -24,23 +24,24 @@ export const IMG = {
   tempura: "/images/tempura.jpg",
 };
 
-// Wider seafood range — deliberately top-level only. These lines are supplied
-// through the partner network and the specific species/specs are fluid, so we
-// describe the categories without publishing claims that can go stale.
+// Wider seafood range — deliberately top-level only. The Dec 2026 company
+// profile fixes the range as frozen cuttlefish, squid and fin-fish, sourced
+// through the group's export network and available on enquiry; specs stay
+// fluid, so we name those lines without publishing detail that can go stale.
 // No detail pages: enquiries route through /contact.
 export const WIDER_RANGE = [
   {
     id: 'shellfish',
     name: 'Frozen Shellfish',
     image: '/images/shellfish.jpg',
-    desc: 'Whole and prepared shellfish formats, frozen at source and specified to your requirement.',
-    formats: ['Whole and half-shell formats', 'Picked and prepared meat', 'IQF or block frozen', 'Retail and foodservice pack sizes'],
+    desc: 'Frozen cuttlefish and squid, alongside whole and prepared shellfish formats — frozen at source and specified to your requirement.',
+    formats: ['Cuttlefish and squid — whole or cleaned', 'Whole and half-shell formats', 'IQF or block frozen', 'Retail and foodservice pack sizes'],
   },
   {
     id: 'whole-fish',
     name: 'Whole Fish',
     image: '/images/widerRange.jpg',
-    desc: 'Whole round and dressed frozen fish across popular commercial species, graded to size.',
+    desc: 'Whole round and dressed frozen fin-fish across popular commercial species, graded to size.',
     formats: ['Whole round', 'Gutted, gilled and scaled', 'Size-graded to specification', 'Bulk and carton packing'],
   },
   {
@@ -59,9 +60,9 @@ export const productCategories = [
     slug: "frozen-raw-prawns",
     name: "Frozen Raw Prawns",
     tagline: "Consistent spec, every count, every format.",
-    description: "Our core range of IQF and block-frozen raw prawns, covering every major processing style from HOSO to fully-peeled. Consistent specification and traceable origin, sized to your requirement.",
+    description: "Our core range of IQF and block-frozen raw prawns, covering every major processing style from HOSO to fully-peeled. Vannamei is source-traceable from Andhra Pradesh farms; Black Tiger prawns — premium farmed and wild-caught, head-on and headless — are favoured by fine dining, ethnic retail and food service. Consistent specification, sized to your requirement.",
     image: IMG.frozenRaw,
-    highlights: ["5 processing styles", "IQF or block frozen", "Traceable origin", "Custom glaze options"],
+    highlights: ["5 processing styles", "Vannamei and Black Tiger", "IQF or block frozen", "Traceable origin", "Custom glaze options"],
     variants: [
       {
         id: "hoso", slug: "hoso", name: "HOSO", fullName: "Head-On Shell-On",

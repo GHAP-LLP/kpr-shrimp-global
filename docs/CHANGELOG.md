@@ -9,6 +9,36 @@ One entry per calendar date, summarizing that day's work across the whole projec
 
 ---
 
+## 2026-12-24
+
+### Summary
+Loaded the Indo Aquatic Ltd Company Profile (13-page PDF) into the website: real photography, the three-generations story, facilities, certification detail, buyers, the CSR record and the enquiry-to-shipment process.
+
+### What we worked on
+- Read every page of the profile and cropped its photos and buyer logos out of the page images.
+- Checked the profile against the site's standing rules and asked the owner where they conflict.
+
+### What changed
+- [x] New `frontend/src/data/company.js` — single source for all profile-derived content.
+- [x] New components: `StatsBand`, `BuyersSection`, `HowWeWork`.
+- [x] Home: company promise band, headline figures, "Our Buyers", two extra why-points, real photos.
+- [x] About: rewritten around the profile — three generations, facilities and packaging galleries, buyers, how we work.
+- [x] Sustainability: certification issue/grade/auditor/expiry, BAP farm traceability, "Our record" CSR section.
+- [x] Contact: enquiry invitation, 24-hour sales response, four-step process.
+- [x] Products: Black Tiger noted in the raw range; cuttlefish, squid and fin-fish named in the wider range.
+- [x] 36 real images added under `frontend/public/images/{facility,farm,product,csr,buyers}/`; three stock placeholders retired from `images.js`.
+- [x] Owner decisions (see CLAUDE.md "Content caveats"): group / company / family names, certificate numbers and the plant postal address stay off the site for now and are stored in the git-ignored `private/company-profile/`; buyer names and logos are shown; ISO 22000, FSSC 22000, ASC and EU Approved stay listed.
+
+- [x] Design pass (owner approved): dark token `frost-900` moved from slate `#1E293B` to deep navy `#0C2340` (contrast with orange and muted text improves); Home leads with real hero photos, a buyer logo strip and the family story before certifications; certification seals replaced by text cards (`CertCard`); About gets jump links and swipeable photo rows on phones.
+
+### Pending / Next steps
+- [ ] Not deployed yet — deploy from `frontend/` with the Vercel CLI when approved.
+- [ ] Pacific Seafood is shown by name only: the logo in the PDF is white-on-cream and unusable. Supply a proper logo file.
+- [ ] The profile says direct FCL Nellore → UK port and does not mention UK cold storage at Grimsby / Hull or a wider partner network, both of which the site still states. Confirm which is current.
+- [ ] `private/` is local only (not in git) — keep a backup of the folder.
+
+---
+
 ## 2026-08-26
 
 ### Summary

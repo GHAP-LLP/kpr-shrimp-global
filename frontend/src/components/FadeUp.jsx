@@ -29,7 +29,7 @@ export function FadeUp({ children, className, delay = 0 }) {
 }
 
 /** Container that staggers its FadeUpItem children */
-export function FadeUpGrid({ children, className }) {
+export function FadeUpGrid({ children, className, ...rest }) {
   return (
     <motion.div
       className={className}
@@ -37,6 +37,7 @@ export function FadeUpGrid({ children, className }) {
       whileInView="visible"
       viewport={{ once: true, margin: '-60px' }}
       variants={containerVariant}
+      {...rest}
     >
       {children}
     </motion.div>

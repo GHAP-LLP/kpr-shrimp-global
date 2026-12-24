@@ -5,16 +5,21 @@ import { FadeUp, FadeUpGrid, FadeUpItem } from '@/components/FadeUp';
 import SectionLabel from '@/components/SectionLabel';
 import { BRAND_IMGS } from '@/data/images';
 import { CERTIFICATIONS } from '@/data/certifications';
+import {
+  PROFILE_IMGS, PLANT_LOCATION, FARM_INTRO, FARM_FEATURES, BAP_FARM_COVERS,
+  CSR_INTRO, CSR_RECORD, CSR_REPORT_NOTE,
+} from '@/data/company';
 
 export const metadata = buildMetadata({
   title: 'Sustainability',
-  description: "Indo Aquatic's commitment to responsible aquaculture, full traceability, unbroken cold chain, and certification. HACCP in place, BRC and BAP held.",
+  description: "Indo Aquatic's record on responsible aquaculture: BAP-certified farms, BRCGS Grade A processing, full traceability, and a documented community and workforce welfare programme.",
   path: '/sustainability',
 });
 
 const CERT_ROADMAP = CERTIFICATIONS.map(c => ({
   name: c.name,
   desc: c.desc,
+  detail: c.detail,
   status: c.status === 'held' ? 'active' : 'progress',
 }));
 
@@ -44,8 +49,6 @@ const ETHICAL_COMMITMENTS = [
 
 export default function SustainabilityPage() {
   const FARM_IMG = BRAND_IMGS.farmFacility;
-  const PRACTICES_IMG = BRAND_IMGS.farmAerial;
-  const PRACTICES_IMG_2 = '/images/aquacultureNets.jpg';
 
   return (
     <div className="bg-ice-100 min-h-screen">
@@ -69,7 +72,7 @@ export default function SustainabilityPage() {
           <FadeUp className="mb-12">
             <SectionLabel number="01" text="Certifications" />
             <h2 className="font-fraunces text-3xl sm:text-4xl text-ink-900 mb-3">The standards we hold.</h2>
-            <p className="text-frost-700 font-inter max-w-2xl">Independently audited, across farming and processing. Certificate copies are available on request through our <Link href="/contact" className="text-neon-700 underline hover:text-neon-800">contact form</Link>.</p>
+            <p className="text-frost-700 font-inter max-w-2xl">Every certification is audited by an independent third-party body — no self-declarations — across farming, processing, food safety, halal and US import registration. Certificate copies are available on request through our <Link href="/contact" className="text-neon-700 underline hover:text-neon-800">contact form</Link>.</p>
           </FadeUp>
           <FadeUpGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {CERT_ROADMAP.map(cert => (
@@ -89,6 +92,9 @@ export default function SustainabilityPage() {
                         </span>
                       </div>
                       <p className="text-xs text-frost-700 leading-relaxed font-inter">{cert.desc}</p>
+                      {cert.detail && (
+                        <p className="text-[11px] text-ink-900 leading-relaxed font-mono mt-2 pt-2 border-t border-ice-300">{cert.detail}</p>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -128,7 +134,7 @@ export default function SustainabilityPage() {
             <div>
               <SectionLabel number="03" text="Aquaculture Practices" />
               <h2 className="font-fraunces text-3xl sm:text-4xl text-ink-900 mb-6">Responsible aquaculture at farm level.</h2>
-              <p className="text-frost-700 leading-relaxed mb-8 font-inter">We operate our own prawn farms and processing facilities in Kodavalur, Nellore, Andhra Pradesh, alongside partnerships with certified operations in other leading prawn-producing regions. The practices below represent the operating standards we hold across our own facilities and require of our partners, subject to ongoing third-party audit.</p>
+              <p className="text-frost-700 leading-relaxed mb-8 font-inter">We operate our own prawn farms and processing facilities in {PLANT_LOCATION}, alongside partnerships with certified operations in other leading prawn-producing regions. The practices below represent the operating standards we hold across our own facilities and require of our partners, subject to ongoing third-party audit.</p>
               <div className="space-y-4">
                 {PRACTICES.map(p => (
                   <div key={p.title} className="flex items-start gap-3">
@@ -141,22 +147,95 @@ export default function SustainabilityPage() {
                 ))}
               </div>
             </div>
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl overflow-hidden aspect-[4/3] border border-ice-300 col-span-2">
-                  <img src={PRACTICES_IMG} alt="Prawn aquaculture farm ponds, Nellore" loading="lazy" className="w-full h-full object-cover" />
-                </div>
-                <div className="rounded-xl overflow-hidden aspect-[4/3] border border-ice-300">
-                  <img src={PRACTICES_IMG_2} alt="Aquaculture net pens tended by hand" loading="lazy" className="w-full h-full object-cover" />
-                </div>
-                <div className="bg-white border border-ice-300 rounded-xl p-4 shadow-sm flex flex-col justify-center">
-                  <p className="text-xs font-semibold tracking-[0.2em] uppercase text-neon-700 font-inter mb-2">Our farm & plant</p>
-                  <h3 className="font-fraunces text-base text-ink-900 mb-2">Kodavalur, Nellore</h3>
-                  <p className="text-xs text-frost-700 font-inter leading-relaxed">Andhra Pradesh, India. Farming, processing, and cold storage.</p>
-                </div>
+            <div className="space-y-3">
+              <figure className="relative rounded-xl overflow-hidden aspect-[16/9] lg:aspect-[4/3] border border-ice-300 bg-frost-900">
+                <img src={PROFILE_IMGS.paddleWheelAeration} alt="Paddle-wheel aerators running on a prawn pond at sunset" loading="lazy" className="absolute inset-0 w-full h-full object-cover object-[68%_center]" />
+                <div className="absolute inset-0 bg-gradient-to-t from-frost-900/85 via-transparent to-transparent" />
+                <figcaption className="absolute bottom-0 left-0 right-0 p-4">
+                  <p className="font-fraunces text-white text-base">Paddle-wheel aeration · 24-hour monitoring</p>
+                  <p className="text-white/75 text-xs font-inter mt-0.5">Continuous dissolved-oxygen control — the foundation of consistent prawn quality and low-stress harvest.</p>
+                </figcaption>
+              </figure>
+              <div className="bg-white border border-ice-300 rounded-xl p-4 shadow-sm">
+                <p className="text-xs font-semibold tracking-[0.2em] uppercase text-neon-700 font-inter mb-2">Our farms & plants</p>
+                <h3 className="font-fraunces text-base text-ink-900 mb-2">North Rajupalem, Nellore</h3>
+                <p className="text-xs text-frost-700 font-inter leading-relaxed">Kodavaluru, Andhra Pradesh, India. Farming, processing, and cold storage.</p>
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section className="py-16 md:py-24 border-t border-ice-300 bg-white" data-testid="farm-traceability">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <FadeUp className="mb-10">
+            <SectionLabel number="04" text="BAP-Certified Farms" />
+            <h2 className="font-fraunces text-3xl sm:text-4xl text-ink-900 mb-3">Farm-to-processor traceability.</h2>
+            <p className="text-frost-700 font-inter max-w-3xl">{FARM_INTRO}</p>
+          </FadeUp>
+          <FadeUpGrid className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {FARM_FEATURES.map(item => (
+              <FadeUpItem key={item.title}>
+                <figure className="bg-ice-100 border border-ice-300 rounded-xl overflow-hidden h-full">
+                  <div className="aspect-[16/10] overflow-hidden">
+                    <img src={item.img} alt={item.alt} loading="lazy" className="w-full h-full object-cover object-top" />
+                  </div>
+                  <figcaption className="p-4">
+                    <p className="font-fraunces text-base text-ink-900">{item.title}</p>
+                    <p className="text-xs text-frost-700 font-inter mt-1">{item.sub}</p>
+                  </figcaption>
+                </figure>
+              </FadeUpItem>
+            ))}
+          </FadeUpGrid>
+          <FadeUp className="mt-8 bg-frost-900 rounded-xl p-6 sm:p-8">
+            <p className="text-xs font-semibold tracking-[0.2em] uppercase text-neon-500 font-inter mb-5">What BAP farm certification covers</p>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {BAP_FARM_COVERS.map(c => (
+                <div key={c.title}>
+                  <dt className="font-fraunces text-lg text-white mb-1">{c.title}</dt>
+                  <dd className="text-sm text-frost-500 font-inter leading-relaxed">{c.desc}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-xs text-frost-500 font-inter mt-6 pt-5 border-t border-white/10">Two farms certified to the BAP Farm Standard, Issue 3.1 — one audited by Intertek (valid to July 2027), one by LRQA (valid to February 2027).</p>
+          </FadeUp>
+        </div>
+      </section>
+
+      <section className="py-16 md:py-24 border-t border-ice-300" data-testid="csr-record">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <FadeUp className="mb-10">
+            <SectionLabel number="05" text="Responsible Sourcing" />
+            <h2 className="font-fraunces text-3xl sm:text-4xl text-ink-900 mb-3">Our record.</h2>
+            <p className="text-frost-700 font-inter max-w-3xl">{CSR_INTRO}</p>
+          </FadeUp>
+          <FadeUpGrid className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {CSR_RECORD.map(item => (
+              <FadeUpItem key={item.id}>
+                <article className="bg-white border border-ice-300 border-t-2 border-t-neon-700 rounded-xl p-6 h-full shadow-sm" data-testid={`csr-${item.id}`}>
+                  <p className="text-xs font-semibold tracking-[0.2em] uppercase text-neon-700 font-inter mb-2">{item.label}</p>
+                  <p className="font-fraunces text-4xl text-ink-900 mb-3">
+                    {item.figure}
+                    {item.figureLabel && <span className="text-sm font-inter text-frost-700 ml-2 align-middle">{item.figureLabel}</span>}
+                  </p>
+                  <p className="text-sm text-frost-700 leading-relaxed font-inter">{item.body}</p>
+                  <div className={`grid gap-2 mt-4 ${item.images.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                    {item.images.map(img => (
+                      <div key={img.src} className={`rounded-lg overflow-hidden border border-ice-300 ${item.images.length > 1 ? 'aspect-[4/3]' : 'aspect-[16/9]'}`}>
+                        <img src={img.src} alt={img.alt} loading="lazy" className="w-full h-full object-cover object-top" />
+                      </div>
+                    ))}
+                  </div>
+                  {item.note && <p className="text-xs text-frost-700 leading-relaxed font-inter mt-3">{item.note}</p>}
+                </article>
+              </FadeUpItem>
+            ))}
+          </FadeUpGrid>
+          <FadeUp className="mt-6 flex items-start gap-3 bg-white border border-ice-300 rounded-xl p-5 shadow-sm">
+            <Shield size={18} className="text-neon-700 flex-shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="text-sm text-frost-700 font-inter leading-relaxed">{CSR_REPORT_NOTE} <Link href="/contact" className="text-neon-700 underline hover:text-neon-800">Request the report</Link>.</p>
+          </FadeUp>
         </div>
       </section>
 
@@ -164,7 +243,7 @@ export default function SustainabilityPage() {
       <section className="py-16 md:py-24 border-t border-ice-300" data-testid="ethical-sourcing">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <FadeUp className="mb-12">
-            <SectionLabel number="04" text="Ethical Trading" />
+            <SectionLabel number="06" text="Ethical Trading" />
             <h2 className="font-fraunces text-3xl sm:text-4xl text-ink-900 mb-3">How we expect our supply chain to operate.</h2>
             <p className="text-frost-700 font-inter max-w-2xl">As the UK supplier and producer, Indo Aquatic is responsible for the conduct of the supply chain we sell into. These are the standards we hold ourselves and our suppliers to.</p>
           </FadeUp>
@@ -189,7 +268,7 @@ export default function SustainabilityPage() {
       <section className="py-16 border-t border-ice-300" data-testid="documentation">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="mb-8">
-            <SectionLabel number="05" text="Documentation" />
+            <SectionLabel number="07" text="Documentation" />
             <h2 className="font-fraunces text-3xl text-ink-900 mb-3">Available for every product, every order.</h2>
             <p className="text-frost-700 font-inter max-w-2xl">We don't ask buyers to request documentation weeks in advance. Everything listed below is available as standard, issued with or before shipment.</p>
           </div>

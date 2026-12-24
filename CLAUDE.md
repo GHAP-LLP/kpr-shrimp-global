@@ -48,8 +48,9 @@ cd backend && pip install -r requirements.txt
   - `products.js` — `productCategories` (3 categories, 15 variants; slugs `frozen-raw-shrimp`, `cooked-shrimp`, `ready-to-cook`), `COUNT_SIZES`, `IMG`, `getCategoryBySlug()`, `getVariantBySlug()`. The ready-to-cook category holds the real 8-SKU value-added catalogue (counts, piece weights, coating %, par-fried) supplied by the team in Sep 2026 — five of those SKUs have real product photos in `public/images/` (scorpion, noodleWrapped, popcorn, breadedButterfly, torpedo).
   - `sectors.js` — `sectors` (4) and `SECTOR_IMG`.
   - `nav.js` — single source for Navbar + Footer links.
-  - `certifications.js` — single source for certification names/status, rendered on the homepage strip, About grid, and Sustainability roadmap. Update status here only.
-  - `images.js` — brand imagery. **All images are self-hosted in `frontend/public/images/`** (stock placeholders pending real photography — see the `// Replace with:` comments).
+  - `certifications.js` — single source for certification names/status, rendered on the homepage strip, About grid, and Sustainability roadmap. Update status here only. `detail` holds issue/grade/auditor/expiry from the Dec 2026 company profile (update the "valid to" dates on renewal) — never certificate, facility or approval numbers.
+  - `company.js` — content from the Dec 2026 Company Profile: headline stats, the three-generations story, facilities and packaging galleries (`PROFILE_IMGS`), BAP farm traceability, buyers, why-partner points, the four-step "how we work" process, and the CSR record. Rendered by `StatsBand`, `BuyersSection`, `HowWeWork` and the Home / About / Sustainability / Contact pages. Edit profile-derived copy here, not in the pages.
+  - `images.js` — brand imagery. **All images are self-hosted in `frontend/public/images/`**. `facility/`, `farm/`, `product/`, `csr/` and `buyers/` are real photos and logos cropped from the Dec 2026 company profile; the logistics shots (container ship, UK cold store, delivery) are still stock placeholders — see the `// Replace with:` comments.
 - **Forms** — client components in `src/components/pages/` POST via `postEnquiry()` in `src/lib/api.js` (75s AbortController timeout for Render cold starts, friendly 422/429 messages). Every form has a honeypot `website` field and a required GDPR `consent` checkbox, and sends `source_page`.
 
 ### Styling
@@ -57,7 +58,7 @@ cd backend && pip install -r requirements.txt
 
 | Token | Hex | Usage |
 |---|---|---|
-| `frost-900` | `#1E293B` | Hero backgrounds, section headers |
+| `frost-900` | `#0C2340` | Hero backgrounds, section headers — deep navy (was slate `#1E293B` until Dec 2026) |
 | `frost-700` | `#475569` | Hover states, secondary text |
 | `frost-500` | `#94A3B8` | Muted text, dividers |
 | `neon-500` | `#F97316` | Accent text/icons on DARK backgrounds only |
@@ -69,6 +70,8 @@ cd backend && pip install -r requirements.txt
 | `ink-900` | `#0F172A` | Primary text |
 
 - **Contrast rule**: `neon-500` fails WCAG AA against white/ice — use `text-neon-700`/`bg-neon-700` on light backgrounds and for all filled buttons; `neon-500` is acceptable for accent text on `frost-900`. The shared `SectionLabel` component (`src/components/SectionLabel.jsx`) takes a `dark` prop for this.
+- **Certifications render as text cards** (`src/components/CertCard.jsx`: standard, grade, auditor, expiry) on Home and About — the round seal PNGs in `public/images/certs/` were our own drawings, not the schemes' marks, and are no longer rendered.
+- **Home page order** (Dec 2026): hero (3 slides, two with real photos) → buyer logo strip → promise + stats → Who We Are → Certifications → Products → contact fold → Why → Supply Chain. The About page has in-page jump links and its photo galleries are swipe rows on phones (`.swipe-row` in `index.css`).
 - **Dark theme pattern** — sub-page headers use `bg-frost-900` with `bg-white/5 border-white/10` glass cards. Homepage uses `bg-ice-100` shell with `bg-frost-900` hero/CTA sections. CTA bands are `bg-neon-700`.
 - **Fonts** — Fraunces (`font-fraunces`) for H1–H3, Inter (`font-inter`/`font-sans`) for body/nav, JetBrains Mono (`font-mono`) for spec tables. Loaded via `next/font`.
 - Shadcn/ui components are in `src/components/ui/` (Radix primitives, mostly unused scaffolding).
@@ -90,7 +93,8 @@ cd backend && pip install -r requirements.txt
 - Frontend needs no env vars in production (the `/api` rewrite has a hardcoded Render fallback); `NEXT_PUBLIC_API_URL` optionally overrides the backend origin.
 
 ### Content caveats
-- Certification claims render from `src/data/certifications.js`; EU approval is marked "in progress" — do not state it as held.
+- Certification claims render from `src/data/certifications.js`. EU approval is currently marked held there per team instruction (Sep 2026 follow-up, kept by the owner on 24 Dec 2026) although the Company Profile does not list it — do not add detail to that claim.
 - Two sections in `app/sustainability/page.jsx` carry `NEEDS REVIEW` comments awaiting director sign-off — do not extend those claims.
 - No public phone number is published (the previous one was a fictitious Ofcom drama number); contact is email-only until a real number is supplied.
-- **Never name the parent/group company (SS Agro Products) or publish the Indian plant's postal address** anywhere public-facing (business decision, Sep 2026). Region-level provenance ("Kodavalur, Nellore, Andhra Pradesh") is currently allowed on About/Sustainability; the wider seafood range mentions no sourcing at all.
+- **Never name the parent/group company (SS Agro Products), the group's processing company, or the family, and never publish the Indian plant's postal address or any certificate / facility / approval number** anywhere public-facing (business decision, Sep 2026; reaffirmed by the owner on 24 Dec 2026 as "for now" when the Company Profile, which does name them, was loaded into the site). Say "our family's group" / "our group". Those details are stored in the git-ignored `private/company-profile/` (`PROFILE.md` transcript, the source PDF, all cropped photos) — never commit or deploy that folder; if the owner lifts the rule, publish from there. Village-level provenance ("North Rajupalem, Kodavaluru, Nellore, Andhra Pradesh" — `PLANT_LOCATION` in `company.js`) is allowed.
+- **Owner decisions on the Company Profile (24 Dec 2026):** buyer names and logos are shown (`BUYERS` in `company.js`); ISO 22000, FSSC 22000, ASC and EU Approved stay listed as held even though the profile lists only seven certifications; sizes from the profile stay off product pages (Sep 2026 rule). Two CSR photos showing schoolchildren close-up and one of blood donors were left off the site (kept in `private/`).

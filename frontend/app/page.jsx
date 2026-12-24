@@ -2,7 +2,7 @@ import Link from 'next/link';
 import {
   ArrowRight, Snowflake, Flame, UtensilsCrossed,
   Target, MapPin, Users, CheckCircle, X,
-  Leaf, Ship, Warehouse, Shield,
+  Leaf, Ship, Warehouse, Shield, Layers, ClipboardCheck,
 } from 'lucide-react';
 import { buildMetadata } from '@/lib/metadata';
 import { FadeUp, FadeUpGrid, FadeUpItem } from '@/components/FadeUp';
@@ -11,6 +11,9 @@ import SectionLabel from '@/components/SectionLabel';
 import { IMG } from '@/data/products';
 import { BRAND_IMGS } from '@/data/images';
 import { CERTIFICATIONS } from '@/data/certifications';
+import StatsBand from '@/components/StatsBand';
+import CertCard from '@/components/CertCard';
+import { COMPANY_STATS, COMPANY_STATEMENT, COMPANY_PROMISE, PROFILE_IMGS, BUYERS } from '@/data/company';
 
 export const metadata = {
   ...buildMetadata({
@@ -19,23 +22,79 @@ export const metadata = {
   }),
 };
 
-/* 01 · Sustainability & Certifications */
+/* Buyer logos directly under the hero — the full list is on /about#buyers */
+function BuyerStrip() {
+  return (
+    <section className="bg-white border-b border-ice-300" aria-label="Buyers we work with" data-testid="home-buyer-strip">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="flex items-center justify-between gap-4 mb-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-frost-700 font-inter">Trusted by leading buyers</p>
+          <Link href="/about#buyers" className="inline-flex items-center gap-1.5 text-xs text-neon-700 hover:text-neon-800 font-semibold font-inter whitespace-nowrap">
+            All buyers <ArrowRight size={12} />
+          </Link>
+        </div>
+        <ul className="swipe-row flex items-center gap-6 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 lg:grid lg:grid-cols-10 lg:gap-5 lg:overflow-visible">
+          {BUYERS.map(buyer => (
+            <li key={buyer.name} className="flex-shrink-0 w-24 lg:w-auto h-11 flex items-center justify-center">
+              {buyer.logo ? (
+                <img src={buyer.logo} alt={buyer.name} loading="lazy" className="max-h-full max-w-full w-auto object-contain" />
+              ) : (
+                <span className="font-fraunces italic text-sm text-ink-900 text-center leading-tight">{buyer.name}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/* Company statement + headline figures (from the company profile) */
+const PROMISE_POINTS = [
+  'HACCP & BRCGS-certified processing',
+  'Verified CSR & workforce welfare programme',
+  'Farm-to-UK-port traceability on every consignment',
+  'Direct FCL shipments — no intermediary margin',
+];
+
+function PromiseSection() {
+  return (
+    <section className="bg-frost-900 border-t border-white/10" data-testid="promise-section">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-14">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.25em] uppercase text-neon-500 font-inter mb-4">UK-registered · Est. 2026</p>
+            <p className="font-fraunces italic text-2xl sm:text-3xl text-white leading-snug mb-4">“{COMPANY_PROMISE}”</p>
+            <p className="text-frost-500 font-inter leading-relaxed">{COMPANY_STATEMENT}</p>
+          </div>
+          <ul className="space-y-3">
+            {PROMISE_POINTS.map(point => (
+              <li key={point} className="flex items-start gap-3">
+                <ClipboardCheck size={16} className="text-neon-500 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                <span className="text-sm text-white/90 font-inter">{point}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* 02 · Sustainability & Certifications */
 function SustainabilitySection() {
   return (
-    <section className="py-16 md:py-24 bg-white border-b border-ice-300" data-testid="sustainability-section">
+    <section className="py-16 md:py-24 bg-white border-y border-ice-300" data-testid="sustainability-section">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <FadeUp className="mb-10">
-          <SectionLabel number="01" text="Sustainability & Certifications" />
+          <SectionLabel number="02" text="Sustainability & Certifications" />
           <h2 className="font-fraunces text-3xl sm:text-4xl text-ink-900 mb-3">Responsibly farmed. Independently certified.</h2>
-          <p className="text-frost-700 font-inter max-w-2xl">Antibiotic-free production, audited labour standards, and an unbroken cold chain — verified by the certifications UK and EU buyers ask for first.</p>
+          <p className="text-frost-700 font-inter max-w-2xl">Antibiotic-free production, audited labour standards, and an unbroken cold chain — verified by the certifications UK and EU buyers ask for first. Every one is audited by an independent third-party body.</p>
         </FadeUp>
-        <FadeUpGrid className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        <FadeUpGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {CERTIFICATIONS.map(cert => (
             <FadeUpItem key={cert.id}>
-              <div className="bg-ice-100 border border-ice-300 rounded-xl p-4 text-center h-full flex flex-col items-center justify-center" data-testid={`home-cert-${cert.id}`}>
-                <img src={cert.logo} alt={`${cert.name} seal`} loading="lazy" width="88" height="88" className="w-22 h-22 mb-3" style={{ width: 88, height: 88 }} />
-                <p className="font-inter font-semibold text-ink-900 text-sm leading-snug">{cert.name}</p>
-              </div>
+              <CertCard cert={cert} testId={`home-cert-${cert.id}`} className="bg-ice-100" />
             </FadeUpItem>
           ))}
         </FadeUpGrid>
@@ -49,23 +108,24 @@ function SustainabilitySection() {
   );
 }
 
-/* 02 · Who We Are */
+/* 01 · Who We Are */
 function WhoWeAreSection() {
   return (
     <section className="py-16 md:py-24 bg-ice-100" data-testid="who-we-are-section">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
           <FadeUp>
-            <SectionLabel number="02" text="Who We Are" />
-            <h2 className="font-fraunces text-3xl sm:text-4xl text-ink-900 mb-6">A family aquaculture business, supplying the UK &amp; EU.</h2>
-            <p className="text-frost-700 leading-relaxed mb-5 font-inter">Indo Aquatic Ltd is an independent, UK-registered seafood supplier and producer, built on more than two decades of hands-on prawn aquaculture. Our directors' family owns and operates farms and processing plants, grown into an integrated business spanning farming, processing, and global distribution.</p>
+            <SectionLabel number="01" text="Who We Are" />
+            <h2 className="font-fraunces text-3xl sm:text-4xl text-ink-900 mb-6">Three generations of family aquaculture, supplying the UK &amp; EU.</h2>
+            <p className="text-frost-700 leading-relaxed mb-5 font-inter">Indo Aquatic Ltd is an independent, UK-registered seafood supplier and producer. Behind us is our family's seafood group in Nellore, Andhra Pradesh: our grandparents farmed the tidal ponds, our parents built the peeling sheds, and today the group runs BAP-certified farms and two certified processing units.</p>
+            <p className="text-frost-700 leading-relaxed mb-5 font-inter">We are not a trading house. Farming, peeling, grading, IQF freezing and export are integrated, which means quality control at every stage, honest pricing, and a supply partner you can audit directly.</p>
             <Link href="/about" className="inline-flex items-center gap-2 text-sm text-neon-700 hover:text-neon-800 font-medium font-inter transition-colors" data-testid="home-about-link">
               More about us <ArrowRight size={14} />
             </Link>
           </FadeUp>
           <FadeUp delay={0.12}>
             <div className="rounded-2xl overflow-hidden aspect-[4/3] border border-ice-300 shadow-sm">
-              <img src={BRAND_IMGS.farmFacility} alt="Prawn farm ponds with bird netting, Andhra Pradesh" loading="lazy" className="w-full h-full object-cover" />
+              <img src={PROFILE_IMGS.processingGrading} alt="Staff in full PPE grading prawns at our family group's processing unit in Nellore" loading="lazy" className="w-full h-full object-cover" />
             </div>
           </FadeUp>
         </div>
@@ -83,7 +143,7 @@ const PRODUCT_CARDS = [
 
 function ProductsSection() {
   return (
-    <section className="py-16 md:py-24 bg-white" data-testid="product-range-section">
+    <section className="py-16 md:py-24 bg-ice-100" data-testid="product-range-section">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <FadeUp className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
           <div>
@@ -119,7 +179,7 @@ function ProductsSection() {
             </FadeUpItem>
           ))}
         </FadeUpGrid>
-        <FadeUp className="mt-8 flex flex-col sm:flex-row sm:items-center gap-3 bg-ice-100 border border-ice-300 rounded-xl px-5 py-4">
+        <FadeUp className="mt-8 flex flex-col sm:flex-row sm:items-center gap-3 bg-white border border-ice-300 rounded-xl px-5 py-4">
           <p className="text-sm text-frost-700 font-inter flex-1">Beyond prawns: frozen shellfish, whole fish, and fillets — delivered through our global distribution network.</p>
           <Link href="/products/wider-seafood-range" className="inline-flex items-center gap-2 text-sm text-neon-700 hover:text-neon-800 font-semibold font-inter whitespace-nowrap">
             Wider seafood range <ArrowRight size={14} />
@@ -161,6 +221,8 @@ const WHY_POINTS = [
   { icon: Snowflake, title: 'UK & EU cold-chain delivery', desc: 'Cold storage at Grimsby and Hull, unbroken cold chain from origin to your depot.' },
   { icon: MapPin, title: 'Traceability to source', desc: 'Full traceability on every shipment. Full chain of custody.' },
   { icon: Users, title: 'Dedicated account team', desc: 'Sterling pricing, local contracts, one account manager who knows your spec.' },
+  { icon: Layers, title: 'Vertically integrated', desc: 'Our group owns its processing units and sources directly from farms — no middlemen, honest pricing.' },
+  { icon: Ship, title: 'Direct FCL shipments', desc: 'Full container loads, Nellore to UK ports. Advance scheduling, consistent lead times, no consolidation delays.' },
 ];
 
 const COMPARISON = {
@@ -230,8 +292,8 @@ function WhySection() {
 
 /* 05 · Supply Chain */
 const PROCESS_STEPS = [
-  { step: '01', Icon: Leaf, title: 'Farmed & Processed', sub: 'Our own farms & partner network', desc: 'Litopenaeus vannamei farmed and processed at our own facilities, and by trusted partners around the world. HACCP-controlled processing, full lot documentation generated at source.', image: BRAND_IMGS.farmAerial, imageAlt: 'Prawn aquaculture farm ponds, Andhra Pradesh' },
-  { step: '02', Icon: Shield, title: 'Sampled & Tested', sub: 'Verified in-house', desc: 'Samples drawn from every farm and partner are tested and finalised at our own Indo Aquatic facility. Residue testing, count tolerances checked, Certificate of Analysis issued before dispatch.', image: BRAND_IMGS.qualityControl, imageAlt: 'Food quality control inspection' },
+  { step: '01', Icon: Leaf, title: 'Farmed & Processed', sub: 'Our own farms & partner network', desc: 'Litopenaeus vannamei farmed and processed at our own facilities, and by trusted partners around the world. HACCP-controlled processing, full lot documentation generated at source.', image: BRAND_IMGS.farmAerial, imageAlt: 'Fenced prawn pond with a paddle-wheel aerator, Nellore district' },
+  { step: '02', Icon: Shield, title: 'Sampled & Tested', sub: 'Verified in-house', desc: 'Samples drawn from every farm and partner are tested and finalised at our own Indo Aquatic facility. Residue testing, count tolerances checked, Certificate of Analysis issued before dispatch.', image: BRAND_IMGS.qualityControl, imageAlt: 'Prawns being graded and sorted on the processing line' },
   { step: '03', Icon: Ship, title: 'Cold-Chain Shipping', sub: 'Global origins → UK & EU', desc: 'Temperature-controlled from origin to port. Continuous cold chain. Time-temperature records travel with every consignment.', image: BRAND_IMGS.containerShip, imageAlt: 'Container ship carrying frozen cargo' },
   { step: '04', Icon: Warehouse, title: 'UK Cold Storage', sub: 'Grimsby / Hull', desc: 'UK-held cold-chain stock. Sterling pricing, UK contracts, UK-based account team. Ready for despatch across the UK & EU within agreed lead times.', image: BRAND_IMGS.coldWarehouse, imageAlt: 'UK cold storage' },
 ];
@@ -296,8 +358,11 @@ export default function HomePage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(homeSchema) }} />
       <HeroSection />
-      <SustainabilitySection />
+      <BuyerStrip />
+      <PromiseSection />
+      <StatsBand stats={COMPANY_STATS} dark testId="home-stats" />
       <WhoWeAreSection />
+      <SustainabilitySection />
       <ProductsSection />
       <ContactSection />
       <WhySection />

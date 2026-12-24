@@ -1,5 +1,6 @@
 import { buildMetadata } from '@/lib/metadata';
 import ContactPageContent from '@/components/pages/ContactPageContent';
+import HowWeWork from '@/components/HowWeWork';
 
 export const metadata = buildMetadata({
   title: 'Contact Us',
@@ -8,5 +9,10 @@ export const metadata = buildMetadata({
 });
 
 export default function ContactPage() {
-  return <ContactPageContent />;
+  return (
+    <>
+      <ContactPageContent />
+      <HowWeWork number="01" className="bg-white border-t border-ice-300" />
+    </>
+  );
 }

@@ -5,7 +5,8 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        frost: { 900: '#1E293B', 700: '#475569', 500: '#94A3B8' },
+        // 900 is deep navy (matches the company profile); it was slate #1E293B until Dec 2026.
+        frost: { 900: '#0C2340', 700: '#475569', 500: '#94A3B8' },
         // 500/600 pass contrast only on dark backgrounds; use 700 (4.5:1+ with
         // white) for button fills and accent text on light backgrounds.
         neon: { 500: '#F97316', 600: '#EA580C', 700: '#C2410C', 800: '#9A3412' },

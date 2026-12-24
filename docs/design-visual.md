@@ -6,7 +6,7 @@ Living document — current state, not a log. See `CHANGELOG.md` for history.
 
 | Token | Hex | Usage |
 |---|---|---|
-| `frost-900` | `#1E293B` | Hero backgrounds, section headers |
+| `frost-900` | `#0C2340` | Hero backgrounds, section headers (deep navy; slate `#1E293B` before Dec 2026) |
 | `frost-700` | `#475569` | Hover states, secondary text |
 | `frost-500` | `#94A3B8` | Muted text, dividers |
 | `neon-500` | `#F97316` | CTA buttons, accent lines |
